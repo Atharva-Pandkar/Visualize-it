@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visualize-it MCP: ask your agent about any codebase</title>
+  <meta name="description" content="An MCP server that gives AI agents the lossless syntax tree, symbols, imports and architecture layers of any public GitHub repository." />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="mcp.css" />
+</head>
+<body class="doc">
+  <header class="doc-head">
+    <nav class="doc-nav" aria-label="Site">
+      <a href="index.html">← Visualize-it</a>
+      <a href="https://github.com/Atharva-Pandkar/Visualize-it/tree/main/mcp" target="_blank" rel="noopener">Source on GitHub ↗</a>
+    </nav>
+    <div class="eyebrow">Model Context Protocol server</div>
+    <h1>Visualize-it MCP</h1>
+    <p class="lead">Give your AI agent the same view of a codebase that you see in Visualize-it. It reads the lossless syntax tree, the symbols, the imports and the architecture layers of any public GitHub repository, pinned to one commit.</p>
+    <div class="facts">
+      <span>8 read-only tools</span>
+      <span>JS · TS · Python models</span>
+      <span>LST for 20 languages</span>
+      <span>Runs locally over stdio</span>
+    </div>
+  </header>
+
+  <main class="doc-main">
+    <section aria-labelledby="why">
+      <h2 id="why">Why an agent needs this</h2>
+      <p>An agent that reads a repository file by file sees text. It must guess where a class starts, which import goes where, and which files are the entry points. This server gives the agent the structure as data, so it can answer with exact ranges and exact source.</p>
+      <div class="cards">
+        <article>
+          <h3>Lossless syntax tree</h3>
+          <p>Every token, space and comment of a file. Each answer says if the tree prints back to the identical source, so the agent knows nothing was lost.</p>
+        </article>
+        <article>
+          <h3>Symbols and imports</h3>
+          <p>Classes, methods, functions and objects with stable ids, parent ids and line ranges. Every import is resolved, external or unresolved, with a reason.</p>
+        </article>
+        <article>
+          <h3>Layers and flow</h3>
+          <p>Files in dependency layers, from entry points to foundations. Import cycles, what a file uses, and what uses it.</p>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="better">
+      <h2 id="better">Better than reading files</h2>
+      <p>Without this server, an agent learns a codebase with text search and whole-file reads. That costs context, and the agent must guess at structure. With this server, each question has one tool and one exact answer.</p>
+      <div class="table-wrap">
+        <table class="compare">
+          <thead><tr><th scope="col">The agent wants to</th><th scope="col">Agent alone</th><th scope="col">With Visualize-it MCP</th></tr></thead>
+          <tbody>
+            <tr><td>Find where a class is defined</td><td>Text search. Matches in comments, strings and tests also come back.</td><td><code>find_symbol</code> gives the definition only: stable id, file and line range.</td></tr>
+            <tr><td>Read one function</td><td>Read the full file, then find the function in it.</td><td><code>get_symbol</code> gives the exact source of that function only.</td></tr>
+            <tr><td>Know what a file depends on</td><td>Read each import and guess how paths and aliases resolve.</td><td><code>get_dependencies</code> gives resolved targets, each <code>confirmed</code> or <code>inferred</code>, with a reason.</td></tr>
+            <tr><td>See the architecture</td><td>Open many files and build a picture in the context window.</td><td><code>get_layers</code> gives every file in its layer, and the cycles, in one call.</td></tr>
+            <tr><td>Know what code is at a line</td><td>Read the file and count brackets.</td><td><code>get_lst</code> gives the syntax node, its ancestors and the token at that position.</td></tr>
+            <tr><td>Trust the text it quotes</td><td>No check. Whitespace and comments can change on the way.</td><td>Every tree is lossless and has a round-trip check against the original source.</td></tr>
+            <tr><td>Know which version it read</td><td>The branch can move between two reads.</td><td>Every answer names the one commit that it read.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">The agent also sees what you see. The web app and the server use the same code, so a symbol id or a layer number means the same thing on the screen and in the chat.</p>
+    </section>
+
+    <section aria-labelledby="session">
+      <h2 id="session">A typical agent session</h2>
+      <p>The agent goes from the big picture to one line of code. It reads only the parts that the question needs.</p>
+      <ol class="steps session">
+        <li><p><code>load_repo</code>: pin <code>owner/repo</code> to a commit and see its languages and size.</p></li>
+        <li><p><code>get_layers</code>: find the entry points and the foundations.</p></li>
+        <li><p><code>find_symbol</code>: find the class or function that the question is about.</p></li>
+        <li><p><code>get_symbol</code>: read that symbol's source and list its methods.</p></li>
+        <li><p><code>get_dependencies</code>: see what the file uses, what uses it, and how far a change reaches.</p></li>
+        <li><p><code>get_lst</code>: look at the exact syntax at one line, with every space and comment.</p></li>
+      </ol>
+      <p>You do not call the tools yourself. Ask your question in plain words, and the agent picks the tools.</p>
+    </section>
+
+    <section aria-labelledby="tools">
+      <h2 id="tools">The tools</h2>
+      <p>Each tool takes <code>repo</code> as <code>owner/repo</code>, <code>owner/repo@&lt;branch|tag|sha&gt;</code>, or a GitHub URL. All tools are read-only. No answer contains a whole tree: large results are cut to a depth and a node budget.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Tool</th><th scope="col">Inputs</th><th scope="col">Returns</th></tr></thead>
+          <tbody>
+            <tr><td><code>load_repo</code></td><td>repo</td><td>Pinned commit, file count, languages, and whether the Supabase cache has the code model</td></tr>
+            <tr><td><code>list_files</code></td><td>repo, prefix, code_only, limit</td><td>Paths and sizes, with flags for LST and model support</td></tr>
+            <tr><td><code>get_lst</code></td><td>repo, path, line, column, depth, max_nodes, include_trivia</td><td>The syntax node at a position, its ancestors, the token there, and the round-trip check</td></tr>
+            <tr><td><code>get_file_symbols</code></td><td>repo, path</td><td>Symbols with ids, parents and lines. Imports with status, target and confidence</td></tr>
+            <tr><td><code>get_symbol</code></td><td>repo, id</td><td>One symbol, its child methods, and its exact source text</td></tr>
+            <tr><td><code>find_symbol</code></td><td>repo, query, kind, limit</td><td>Matching symbols in all files, exact names first</td></tr>
+            <tr><td><code>get_dependencies</code></td><td>repo, path</td><td>What a file depends on, what uses it, its packages, its layer, and its total reach</td></tr>
+            <tr><td><code>get_layers</code></td><td>repo</td><td>All code files in layers, and the import cycles</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="install">
+      <h2 id="install">Install</h2>
+      <p>You need Node.js 18 or later.</p>
+      <ol class="steps">
+        <li>
+          <p>Get the code and install the server.</p>
+          <div class="code"><pre><code>git clone https://github.com/Atharva-Pandkar/Visualize-it.git
+cd Visualize-it/mcp
+npm install</code></pre><button type="button" class="copy">Copy</button></div>
+        </li>
+        <li>
+          <p>Add the server to Claude Code. Use the full path to <code>server.js</code>.</p>
+          <div class="code"><pre><code>claude mcp add visualize-it -- node /path/to/Visualize-it/mcp/server.js</code></pre><button type="button" class="copy">Copy</button></div>
+        </li>
+        <li>
+          <p>Or add it to Claude Desktop, Cursor or another MCP client. Put this in the client's MCP configuration file.</p>
+          <div class="code"><pre><code>{
+  "mcpServers": {
+    "visualize-it": {
+      "command": "node",
+      "args": ["/path/to/Visualize-it/mcp/server.js"],
+      "env": { "GITHUB_TOKEN": "&lt;optional&gt;" }
+    }
+  }
+}</code></pre><button type="button" class="copy">Copy</button></div>
+        </li>
+        <li><p>Restart the client. Then ask a question about a repository.</p></li>
+      </ol>
+
+      <h3>Settings</h3>
+      <p>All settings are optional environment variables.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Variable</th><th scope="col">Effect</th></tr></thead>
+          <tbody>
+            <tr><td><code>GITHUB_TOKEN</code></td><td>Raises the GitHub limit from 60 to 5,000 requests an hour. Without it, one large repository can use the full hour's limit. A token with no scopes is sufficient for public repositories.</td></tr>
+            <tr><td><code>SUPABASE_URL</code><br /><code>SUPABASE_ANON_KEY</code></td><td>Read the Visualize-it cache first. A repository that someone analyzed in the web app loads with no GitHub calls, and its code model is ready at once.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="ask">
+      <h2 id="ask">Questions to ask</h2>
+      <ul class="prompts">
+        <li>“Load supabase/supabase-js and show me its architecture layers. Which files are the entry points?”</li>
+        <li>“Find the class SupabaseClient. Show me its source and its methods.”</li>
+        <li>“What syntax node is at line 42 of src/index.ts? Show its ancestors.”</li>
+        <li>“Which imports in this repo do not resolve, and why?”</li>
+        <li>“If I change src/lib/fetch.ts, how many files depend on it?”</li>
+        <li>“Is there an import cycle in this repo?”</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="how">
+      <h2 id="how">How it works</h2>
+      <ol class="flow" aria-label="Data flow">
+        <li><strong>Pin</strong><span>The branch resolves to one commit SHA. All files are read at that SHA.</span></li>
+        <li><strong>Read</strong><span>The Supabase cache first, then GitHub. Only paths in the repository tree are fetched.</span></li>
+        <li><strong>Parse</strong><span>tree-sitter in WebAssembly, the same version and grammars as the web app.</span></li>
+        <li><strong>Model</strong><span>The same core modules as the web app build the LST, the symbols and the layers.</span></li>
+        <li><strong>Answer</strong><span>Compact JSON, cut to the size that the agent asked for.</span></li>
+      </ol>
+      <p>The web app and the server share the code in <code>core/</code>. Thus the agent and you see the same tree, the same ids and the same layers.</p>
+    </section>
+
+    <section aria-labelledby="limits">
+      <h2 id="limits">Limits</h2>
+      <ul class="plain">
+        <li>Public GitHub repositories only.</li>
+        <li>One file can be at most 150 KB.</li>
+        <li>The code model reads the first 250 JavaScript, TypeScript and Python files, source files before tests.</li>
+        <li>Import resolution is static. Path aliases and bare imports are marked <code>inferred</code>, not <code>confirmed</code>.</li>
+        <li>The server keeps parsed repositories in memory only. It writes nothing to disk and nothing to Supabase.</li>
+        <li>The server connects only to GitHub and, if you set it, your Supabase project.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="doc-foot">
+    <span>Visualize-it · built at Supabase BuilderDay Austin</span>
+    <a href="index.html">Open the web app →</a>
+  </footer>
+
+  <script>
+    document.querySelectorAll(".copy").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const text = btn.previousElementSibling.textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = "Copied";
+        } catch {
+          btn.textContent = "Select and copy";
+        }
+        setTimeout(() => { btn.textContent = "Copy"; }, 1600);
+      });
+    });
+  </script>
+</body>
+</html>

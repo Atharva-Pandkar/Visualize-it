@@ -4,3 +4,6 @@ supabase
 *.sql
 *.stackdump
 node_modules
+
+mcp
+core
