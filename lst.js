@@ -2,13 +2,8 @@
    (tokens + trivia), and prove it by printing the tree back to identical text. */
 const TS_BASE = "https://cdn.jsdelivr.net/npm/web-tree-sitter@0.20.8/";
 const GRAMMAR_BASE = "https://cdn.jsdelivr.net/npm/tree-sitter-wasms@0.1.12/out/";
-const MAX_BYTES = 150000;
 const OPEN_DEPTH = 2;
-const GRAMMARS = {
-  js: "javascript", jsx: "javascript", mjs: "javascript", cjs: "javascript", ts: "typescript", tsx: "tsx",
-  py: "python", go: "go", rs: "rust", java: "java", c: "c", h: "c", cpp: "cpp", cc: "cpp", hpp: "cpp",
-  rb: "ruby", css: "css", html: "html", json: "json", sh: "bash", php: "php", cs: "c_sharp",
-};
+const { MAX_BYTES, GRAMMARS, buildLst, printLst, firstDiff } = window.lstCore;
 
 let parserReady = null;
 const languages = new Map();
@@ -24,44 +19,6 @@ async function getLanguage(name) {
   if (!languages.has(name)) languages.set(name, window.TreeSitter.Language.load(`${GRAMMAR_BASE}tree-sitter-${name}.wasm`));
   return languages.get(name);
 }
-
-/** Build a lossless tree: every gap between tokens becomes a trivia leaf, so no byte is lost. */
-function buildLst(root, source) {
-  let cursor = 0;
-  const stats = { nodes: 0, tokens: 0, trivia: 0, errors: 0 };
-  const gapLeaf = (end) => {
-    if (end <= cursor) return null;
-    const text = source.slice(cursor, end);
-    const leaf = { kind: /^\s*$/.test(text) ? "trivia" : "unowned", type: "whitespace", text, start: cursor, end };
-    cursor = end;
-    stats.trivia += 1;
-    return leaf;
-  };
-  function walk(node) {
-    stats.nodes += 1;
-    const isError = node.type === "ERROR" || node.isMissing();
-    if (isError) stats.errors += 1;
-    const out = { type: node.type, start: node.startIndex, end: node.endIndex, error: isError };
-    if (node.childCount === 0 || node.type === "comment") {
-      const lead = gapLeaf(node.startIndex);
-      const text = source.slice(Math.max(cursor, node.startIndex), node.endIndex);
-      cursor = Math.max(cursor, node.endIndex);
-      const isComment = node.type.includes("comment");
-      if (isComment) stats.trivia += 1; else stats.tokens += 1;
-      const tok = { ...out, kind: isComment ? "trivia" : "token", text };
-      return lead ? [lead, tok] : [tok];
-    }
-    const children = [];
-    for (let i = 0; i < node.childCount; i += 1) children.push(...walk(node.child(i)));
-    return [{ ...out, kind: "node", children }];
-  }
-  const [tree] = walk(root);
-  const tail = gapLeaf(source.length);
-  const full = tail ? { ...tree, children: [...(tree.children || []), tail] } : tree;
-  return { tree: full, stats };
-}
-
-function printLst(n) { return n.children ? n.children.map(printLst).join("") : n.text; }
 
 function showChar(text) { return text.replace(/ /g, "·").replace(/\t/g, "→").replace(/\n/g, "↵"); }
 
@@ -123,12 +80,6 @@ function renderFileSymbols(symEl, srcEl, source, repo, path, root) {
 }
 
 function closeLst() { document.getElementById("lst").hidden = true; }
-
-function firstDiff(a, b) {
-  const len = Math.max(a.length, b.length);
-  for (let i = 0; i < len; i += 1) if (a[i] !== b[i]) return i;
-  return -1;
-}
 
 async function openLst(repo, path) {
   const panel = document.getElementById("lst");

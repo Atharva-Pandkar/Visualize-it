@@ -23,6 +23,20 @@ The layered view is built from one data model, analyzed at a fixed commit:
 
 File inspection does not wait for the whole repository: one file's symbols and imports show as soon as you open it.
 
+## MCP server for AI agents
+
+`mcp/` holds a Model Context Protocol server. It gives an agent the same data as the web app: the lossless syntax tree, the symbols, the imports and the layers of any public GitHub repository, pinned to one commit. Read the page at [mcp.html](https://visualize-it-ebon.vercel.app/mcp.html).
+
+```
+cd mcp
+npm install
+claude mcp add visualize-it -- node /full/path/to/mcp/server.js
+```
+
+Tools: `load_repo`, `list_files`, `get_lst`, `get_file_symbols`, `get_symbol`, `find_symbol`, `get_dependencies`, `get_layers`. All are read-only. Optional environment variables: `GITHUB_TOKEN` (higher GitHub limit), `SUPABASE_URL` and `SUPABASE_ANON_KEY` (read the cache first). Run the tests with `npm test` in `mcp/`.
+
+The web app and the server share `core/`, so both give the same trees, ids and layers.
+
 ## Stack
 
 - Plain HTML, CSS and JavaScript. No build step.
@@ -43,6 +57,11 @@ Then open http://localhost:5173.
 
 | File | Purpose |
 |---|---|
+| `core/lst-core.js` | Lossless syntax tree build and round-trip check (browser and Node) |
+| `core/model-core.js` | Symbols, imports, resolver and relations (browser and Node) |
+| `core/layers-core.js` | Dependency layers and cycles (browser and Node) |
+| `mcp/` | MCP server for AI agents, with tests |
+| `mcp.html` | Page that describes the MCP server |
 | `app.js` | Load a repo at a commit, folder tree view, Supabase cache, view switch |
 | `extract.js` | Parse files and build the code model (symbols, imports, relations) |
 | `layers.js` | Layered architecture view and flow tracing |

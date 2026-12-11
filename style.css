@@ -10,6 +10,8 @@ input { min-width: 0; flex: 1; padding: 13px 15px; border-radius: 6px; border: 1
 button { padding: 12px 22px; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: var(--paper); font: 600 14px var(--sans); cursor: pointer; }
 button:hover { filter: brightness(1.1); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.mcp-link { margin-left: 14px; color: var(--accent); text-transform: none; letter-spacing: 0; text-underline-offset: 3px; }
+.mcp-link:hover { color: var(--ink); }
 #status { margin-top: 12px; color: var(--muted); min-height: 1.4em; font: 11px/1.6 var(--mono); }
 main { flex: 1 1 0; display: flex; min-height: 560px; }
 aside { width: 270px; flex-shrink: 0; padding: 12px 24px 28px 40px; border-right: 1px solid var(--border); background: var(--paper); overflow-y: auto; }
