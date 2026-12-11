@@ -15,7 +15,10 @@ const TYPE_KINDS = new Set(["class", "struct", "module"]);
 
 /** Per-file view of the code model: top-level symbols with their methods, deps with confidence. */
 function layerFilesFromModel(model) {
+  const byId = new Map(model.symbols.map((s) => [s.id, s]));
   const children = d3.group(model.symbols, (s) => s.parentId);
+  const remote = d3.group(model.relations.filter((r) => r.type === "method_of"), (r) => r.to);
+  const movedAway = new Set(model.relations.filter((r) => r.type === "method_of").map((r) => r.from));
   const supers = d3.group(model.relations.filter((r) => r.type === "extends"), (r) => r.from);
   const rels = d3.group(model.relations.filter((r) => r.type === "imports"), (r) => r.from);
   const imps = d3.group(model.imports, (i) => i.fileId);
@@ -28,8 +31,10 @@ function layerFilesFromModel(model) {
     const fileImports = imps.get(file.id) || [];
     return {
       ...file,
-      symbols: (children.get(file.id) || []).map((s) => ({
-        ...s, methods: (children.get(s.id) || []).filter((m) => m.kind === "method"), supers: supers.get(s.id) || [],
+      symbols: (children.get(file.id) || []).filter((s) => !movedAway.has(s.id)).map((s) => ({
+        ...s, supers: supers.get(s.id) || [],
+        methods: [...(children.get(s.id) || []).filter((m) => m.kind === "method"),
+          ...(remote.get(s.id) || []).map((r) => ({ ...byId.get(r.from), name: `${byId.get(r.from).name.split(".").pop()} (${baseOf(byId.get(r.from).path)})` }))],
       })),
       deps: [...depConfidence.keys()],
       depConfidence,
@@ -320,7 +325,7 @@ async function renderLayers(repo, isCurrent) {
   const capped = graphData.total > read ? ` (first ${read} of ${graphData.total} code files)` : "";
   const failed = graphData.failed.length ? `, ${graphData.failed.length} could not load` : "";
   const unresolved = graphData.imports.filter((i) => i.status === "unresolved").length;
-  const inferred = graphData.relations.filter((r) => r.confidence === "inferred").length;
+  const inferred = graphData.relations.filter((r) => r.type === "imports" && r.confidence === "inferred").length;
   setStatus(`${repo.full_name}: ${graphData.files.length} files in ${layers} layers, ${edges} file links (${inferred} inferred), ${graphData.symbols.length} symbols, ${unresolved} unresolved imports, commit ${repo.commit.slice(0, 7)}${capped}${failed}. Click a card to trace its flow. Double-click to open its syntax tree.${cacheNote}`);
 }
 

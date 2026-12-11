@@ -18,14 +18,18 @@ The layered view is built from one data model, analyzed at a fixed commit:
 
 - **Symbols:** stable id (`sym:<path>#Class.method`), kind, name, file path, source range (offsets, lines, columns), and parent id (the class, or `file:<path>`).
 - **Imports:** every import statement, also the ones that do not resolve, with a status: `resolved`, `external` or `unresolved`, and a reason.
-- **Relations:** `imports` and `extends` edges. Each edge is `confirmed` (exact path or same-file match) or `inferred` (a guess, such as a path alias or a name match), and says why. Inferred edges are drawn dashed.
+- **Relations:** `imports`, `extends` and `method_of` edges. Each edge is `confirmed` (exact path or same-file match) or `inferred` (a guess, such as a path alias or a name match), and says why. Inferred edges are drawn dashed.
 - **Commit:** the branch resolves to one commit SHA. All files are read at that SHA. Give `owner/repo@<sha>` or a `/tree/<ref>` URL to choose one.
 
 File inspection does not wait for the whole repository: one file's symbols and imports show as soon as you open it.
 
 ## Languages
 
-The layered view supports JavaScript, TypeScript, Python and Java. Java imports resolve through each file's `package` declaration (confirmed) or through the folder path (inferred). Java classes in the same package can use each other without an import, so those links do not show.
+The layered view supports JavaScript, TypeScript, Python, Java, Go and Rust.
+
+- **Java:** imports resolve through each file's `package` declaration (confirmed) or through the folder path (inferred). Classes in the same package can use each other without an import, so those links do not show.
+- **Go:** an import names a package folder, so it links to every non-test file in that folder. Paths that start with the module path in `go.mod` are confirmed. Methods attach to their receiver type, also from another file of the same package (`method_of`, confirmed).
+- **Rust:** `mod` and `use crate::`, `self::`, `super::` paths resolve through the module tree (confirmed). Methods in `impl` blocks attach to their type. An `impl` in another file links by name (`method_of`, inferred).
 
 ## Stack
 

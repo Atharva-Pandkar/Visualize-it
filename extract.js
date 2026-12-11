@@ -78,7 +78,7 @@ function splitBases(text, ...keywords) {
 }
 
 /**
- * Generic symbol walk. cfg: containers {nodeType: kind}, functions Set, name?(n, src), bases?(n, src),
+ * Generic symbol walk. cfg: containers {nodeType: kind or (n, src) => kind|null}, functions Set, name?(n, src), bases?(n, src),
  * needsBody? Set (container types that count only with a body), receiver?(n, src) for methods declared
  * outside their type (Go, C++), scopes? {nodeType: (n, src) => typeName} for blocks such as Rust impl.
  * It does not look inside function bodies.
@@ -87,7 +87,8 @@ function walkSymbols(root, src, cfg) {
   const top = [];
   const nameOf = cfg.name || ((n) => { const id = n.childForFieldName("name"); return id ? textOf(src, id) : null; });
   const visit = (n, parent, recv) => {
-    const kind = cfg.containers[n.type];
+    const kindOf = cfg.containers[n.type];
+    const kind = typeof kindOf === "function" ? kindOf(n, src) : kindOf;
     const bodyOk = !(cfg.needsBody && cfg.needsBody.has(n.type)) || n.childForFieldName("body");
     if (kind && bodyOk) {
       const name = nameOf(n, src);
@@ -204,6 +205,26 @@ function extendsRelations(symbols, relations) {
   }));
 }
 
+/**
+ * Methods declared away from their type (Go receivers, Rust impl blocks in another file) -> method_of edges.
+ * Go: the type must be in the same package folder, so a match there is confirmed. Elsewhere a name match is inferred.
+ */
+function methodOfRelations(symbols, files) {
+  const langByFile = new Map(files.map((f) => [f.id, f.lang]));
+  const types = symbols.filter((s) => s.kind === "struct" || s.kind === "class" || s.kind === "interface" || s.kind === "object");
+  const typesByName = d3.group(types, (t) => t.name);
+  return symbols.filter((s) => s.kind === "method" && s.parentId === s.fileId && s.name.includes(".")).flatMap((s) => {
+    const owner = s.name.split(".")[0];
+    const cands = typesByName.get(owner) || [];
+    const sameDir = cands.filter((t) => dirOf(t.path) === dirOf(s.path));
+    if (langByFile.get(s.fileId) === "go" && sameDir.length) {
+      return [{ type: "method_of", from: s.id, to: sameDir[0].id, confidence: "confirmed", reason: "Go receiver type in the same package" }];
+    }
+    const pick = sameDir[0] || cands[0];
+    return pick ? [{ type: "method_of", from: s.id, to: pick.id, confidence: "inferred", reason: "receiver type matched by name" }] : [];
+  });
+}
+
 /* ---------- Pipeline ---------- */
 
 async function mapLimit(items, limit, fn) {
@@ -263,7 +284,7 @@ async function buildCodeGraph(repo, onProgress) {
   return {
     schema: MODEL_SCHEMA, repo: repo.full_name, commit: repo.commit, total, failed,
     files: models.map((m) => m.file), symbols, imports,
-    relations: [...importRels, ...extendsRelations(symbols, importRels)],
+    relations: [...importRels, ...extendsRelations(symbols, importRels), ...methodOfRelations(symbols, models.map((m) => m.file))],
   };
 }
 
