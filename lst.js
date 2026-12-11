@@ -102,6 +102,26 @@ function renderNode(n, depth, srcEl, source) {
   return det;
 }
 
+/** Symbols and imports of this one file, from the same model the layered view uses. No repo-wide pass needed. */
+function renderFileSymbols(symEl, srcEl, source, repo, path, root) {
+  if (!window.codeModel || !window.codeModel.isCodeFile({ path })) return;
+  const paths = repo.files.filter(window.codeModel.isCodeFile).map((f) => f.path);
+  const model = window.codeModel.extractFileModel(path, source, root, window.codeModel.makeResolver(paths));
+  const glyph = { class: "C", method: ".", function: "ƒ", object: "{}", interface: "I" };
+  const chip = (label, title, range, cls) => {
+    const c = el("span", `chip ${cls || ""}`, label);
+    c.title = title;
+    c.addEventListener("click", () => highlight(srcEl, source, range.start, range.end));
+    return c;
+  };
+  const symChips = model.symbols.map((s) => chip(`${glyph[s.kind] || ""} ${s.qualifiedName} L${s.range.startLine}`,
+    `${s.id}\nparent: ${s.parentId}\nlines ${s.range.startLine}-${s.range.endLine}`, s.range));
+  const impChips = model.imports.map((i) => chip(`→ ${i.spec}`,
+    `${i.status}${i.confidence ? ` (${i.confidence})` : ""}: ${i.target || i.package || ""}\n${i.reason}`, i.range,
+    i.status === "unresolved" ? "unresolved" : i.confidence === "inferred" ? "inferred" : ""));
+  symEl.replaceChildren(...symChips, ...impChips);
+}
+
 function closeLst() { document.getElementById("lst").hidden = true; }
 
 function firstDiff(a, b) {
@@ -118,7 +138,10 @@ async function openLst(repo, path) {
   const treeEl = document.getElementById("lst-tree");
   panel.hidden = false;
   document.getElementById("lst-title").textContent = path;
-  document.getElementById("lst-gh").href = `${repo.url}/blob/HEAD/${path}`;
+  const ref = repo.commit || "HEAD";
+  document.getElementById("lst-gh").href = `${repo.url}/blob/${ref}/${path}`;
+  const symEl = document.getElementById("lst-symbols");
+  symEl.replaceChildren();
   badge.className = "badge";
   badge.textContent = "Parsing…";
   statsEl.textContent = "";
@@ -129,13 +152,16 @@ async function openLst(repo, path) {
   const grammar = GRAMMARS[ext];
   if (!grammar) { badge.textContent = `No grammar for .${ext}. Try a .js, .ts, .py, .go or .rs file.`; return; }
   try {
-    const res = await fetch(`https://raw.githubusercontent.com/${repo.full_name}/HEAD/${path}`);
+    const res = await fetch(`https://raw.githubusercontent.com/${repo.full_name}/${ref}/${path}`);
     if (!res.ok) throw new Error(`Could not fetch file (${res.status})`);
     const source = await res.text();
     if (source.length > MAX_BYTES) throw new Error(`File is ${Math.round(source.length / 1024)} KB. The limit is ${MAX_BYTES / 1000} KB.`);
     const parser = await initParser();
     parser.setLanguage(await getLanguage(grammar));
-    const { tree, stats } = buildLst(parser.parse(source).rootNode, source);
+    const parsed = parser.parse(source);
+    const { tree, stats } = buildLst(parsed.rootNode, source);
+    renderFileSymbols(symEl, srcEl, source, repo, path, parsed.rootNode);
+    parsed.delete();
     const diff = firstDiff(printLst(tree), source);
     badge.className = `badge ${diff === -1 ? "ok" : "bad"}`;
     badge.textContent = diff === -1 ? `Round trip identical: ${source.length} chars` : `Round trip broke at offset ${diff}`;

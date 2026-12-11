@@ -16,6 +16,10 @@
       <input id="url" aria-label="Public GitHub repository URL" placeholder="https://github.com/supabase/supabase-js" required />
       <button type="submit">Visualize</button>
     </form>
+    <div id="views" role="group" aria-label="View" hidden>
+      <button type="button" data-view="tree" aria-pressed="true">Folder tree</button>
+      <button type="button" data-view="layers" aria-pressed="false">Layers, classes and flow</button>
+    </div>
     <div id="status" role="status" aria-live="polite"></div>
   </header>
   <main>
@@ -42,6 +46,7 @@
       <button id="lst-close" type="button">Close ✕</button>
     </div>
     <div id="lst-stats" class="muted"></div>
+    <div id="lst-symbols" aria-label="Symbols and imports in this file"></div>
     <div class="lst-body">
       <pre id="lst-src"></pre>
       <div id="lst-tree"></div>
@@ -53,5 +58,7 @@
   <script src="config.js"></script>
   <script src="app.js"></script>
   <script src="lst.js"></script>
+  <script src="extract.js"></script>
+  <script src="layers.js"></script>
 </body>
 </html>
