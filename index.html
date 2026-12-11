@@ -47,47 +47,41 @@
           </div>
         </div>
 
-        <div class="hero-visual" aria-label="Illustration of a repository map with folders, files, and recent changes">
+        <div class="hero-visual demo-walkthrough" id="graph-demo" data-step="0" aria-label="Animated example of exploring a repository">
           <div class="visual-window">
-            <div class="visual-toolbar">
-              <div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
-              <span class="visual-url"><span class="live-dot"></span> acme / storefront</span>
-              <span class="visual-branch">main</span>
-            </div>
-            <div class="visual-content">
-              <div class="visual-map">
-                <div class="mini-kicker">REPOSITORY MAP</div>
-                <div class="map-root"><span class="map-root-icon">⌘</span> storefront</div>
-                <div class="map-branches">
-                  <div class="map-branch">
-                    <div class="map-folder"><span>▾</span> src <small>12 files</small></div>
-                    <div class="map-file"><i class="lang-dot js"></i> app.js</div>
-                    <div class="map-file changed"><i class="lang-dot ts"></i> checkout.ts <b>3</b></div>
-                    <div class="map-file"><i class="lang-dot ts"></i> catalog.ts</div>
-                  </div>
-                  <div class="map-branch">
-                    <div class="map-folder"><span>▾</span> components <small>8 files</small></div>
-                    <div class="map-file"><i class="lang-dot ts"></i> product-card.tsx</div>
-                    <div class="map-file"><i class="lang-dot css"></i> theme.css</div>
-                    <div class="map-more">+ 6 more files</div>
-                  </div>
-                  <div class="map-branch compact-branch">
-                    <div class="map-folder"><span>▸</span> tests <small>5 files</small></div>
-                  </div>
-                </div>
+            <div class="visual-toolbar"><div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div><span class="visual-url">acme / storefront</span><span class="visual-branch">Illustrative demo</span></div>
+            <div class="demo-scene">
+              <svg class="demo-graph" viewBox="0 0 540 320" role="img" aria-label="Storefront repository expanding into folders, files and function dependencies">
+                <g class="demo-stage demo-folders">
+                  <path class="demo-edge" d="M110 155 C160 155 145 70 195 70 M110 155 C160 155 145 155 195 155 M110 155 C160 155 145 240 195 240"/>
+                  <g transform="translate(195 70)"><circle r="6"/><text x="15" y="4">src /</text></g>
+                  <g transform="translate(195 155)"><circle r="6"/><text x="15" y="4">components /</text></g>
+                  <g transform="translate(195 240)"><circle r="6"/><text x="15" y="4">tests /</text></g>
+                </g>
+                <g class="demo-stage demo-files">
+                  <path class="demo-edge" d="M201 70 C280 70 280 40 350 40 M201 70 C280 70 280 100 350 100 M201 155 C280 155 280 175 350 175"/>
+                  <g transform="translate(350 40)"><circle r="5"/><text x="12" y="4">app.ts</text></g>
+                  <g class="demo-selected" transform="translate(350 100)"><rect x="-12" y="-18" width="155" height="36" rx="7"/><circle r="5"/><text x="12" y="4">checkout.ts</text></g>
+                  <g transform="translate(350 175)"><circle r="5"/><text x="12" y="4">product-card.tsx</text></g>
+                </g>
+                <g class="demo-stage demo-dependency"><path d="M350 105 C290 105 290 180 350 180"/><text x="268" y="220">imports</text></g>
+                <g class="demo-root" transform="translate(100 155)"><circle r="9"/><text x="-72" y="-24">storefront</text></g>
+                <g class="demo-stage demo-pointer" transform="translate(395 112)"><path d="M0 0 L0 21 L6 16 L11 25 L16 22 L11 13 L20 12 Z"/></g>
+              </svg>
+              <div class="demo-detail">
+                <span class="mini-kicker">INSIDE THE FILE</span>
+                <div class="demo-detail-intro">A folder tells you where.<br/>A symbol tells you what.</div>
+                <div class="demo-stage demo-symbols"><h3>checkout.ts</h3><div class="demo-symbol">ƒ createOrder()</div><div class="demo-symbol demo-symbol-active">ƒ calculateTotal()</div><div class="demo-symbol">C CheckoutService</div><pre><code>function calculateTotal(items) {
+  return items.reduce(
+    (sum, item) =&gt; sum + item.price, 0
+  );
+}</code></pre></div>
+                <div class="demo-stage demo-flow-note">Follow imports to see how files connect.</div>
               </div>
-              <aside class="visual-activity">
-                <div class="activity-head"><span>RECENT ACTIVITY</span><span class="activity-count">30 commits</span></div>
-                <div class="activity-row"><i class="activity-line"></i><div><b>Update checkout flow</b><small>maria-dev · 2 days ago</small></div></div>
-                <div class="activity-row"><i class="activity-line"></i><div><b>Add product filters</b><small>jonah-k · 5 days ago</small></div></div>
-                <div class="activity-row"><i class="activity-line"></i><div><b>Fix mobile nav</b><small>maria-dev · 1 week ago</small></div></div>
-                <div class="activity-foot"><span></span> Changed files highlighted on the map</div>
-              </aside>
             </div>
-            <div class="visual-caption"><span>See the structure.</span> Follow the changes.</div>
+            <div class="demo-bottom"><div><span class="mini-kicker" id="demo-counter">01 / 05</span><p id="demo-caption">Start with the whole repository.</p></div><div class="demo-playback"><button id="demo-replay" type="button" aria-label="Replay walkthrough">Replay</button><button id="demo-toggle" type="button" aria-label="Pause walkthrough">Pause</button></div></div>
+            <div class="demo-steps" role="group" aria-label="Walkthrough steps"><button type="button" data-demo-step="0" aria-label="Step 1: Repository" aria-pressed="true"></button><button type="button" data-demo-step="1" aria-label="Step 2: Expand folders" aria-pressed="false"></button><button type="button" data-demo-step="2" aria-label="Step 3: Explore files" aria-pressed="false"></button><button type="button" data-demo-step="3" aria-label="Step 4: Inspect functions" aria-pressed="false"></button><button type="button" data-demo-step="4" aria-label="Step 5: Follow connections" aria-pressed="false"></button></div>
           </div>
-          <div class="float-note note-top"><span class="note-symbol">↗</span> Trace how files connect</div>
-          <div class="float-note note-bottom"><span class="note-symbol note-orange">◎</span> Open any file for details</div>
         </div>
       </section>
 
@@ -236,5 +230,6 @@
   <script src="langs/rust.js"></script>
   <script src="layers.js"></script>
   <script src="search.js"></script>
+  <script src="demo.js"></script>
 </body>
 </html>
