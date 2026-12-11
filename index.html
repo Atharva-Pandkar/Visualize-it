@@ -27,9 +27,27 @@
     </aside>
     <section id="viz"></section>
   </main>
+  <div id="lst" hidden>
+    <div class="lst-head">
+      <div>
+        <h2>Lossless Syntax Tree</h2>
+        <div id="lst-title" class="lst-path"></div>
+      </div>
+      <span id="lst-badge" class="badge"></span>
+      <a id="lst-gh" target="_blank" rel="noopener">GitHub ↗</a>
+      <button id="lst-close" type="button">Close ✕</button>
+    </div>
+    <div id="lst-stats" class="muted"></div>
+    <div class="lst-body">
+      <pre id="lst-src"></pre>
+      <div id="lst-tree"></div>
+    </div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/web-tree-sitter@0.20.8/tree-sitter.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <script src="app.js"></script>
+  <script src="lst.js"></script>
 </body>
 </html>

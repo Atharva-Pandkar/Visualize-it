@@ -118,7 +118,7 @@ function render(data) {
         showInfo(d);
         if (d.children) { d._children = d.children; d.children = null; }
         else if (d._children) { d.children = d._children; d._children = null; }
-        else if (data.url) { window.open(`${data.url}/blob/HEAD/${d.data.path}`, "_blank", "noopener"); }
+        else if (window.openLst) { window.openLst(data, d.data.path); }
         update(d);
       });
     enter.append("circle");
@@ -181,7 +181,7 @@ async function analyze(input) {
       await saveRepo(data);
     }
     render(data);
-    setStatus(`${data.full_name}: ${data.files.length} files${data.truncated ? " (GitHub truncated the tree)" : ""}. Click folders to expand, files to open. Scroll to zoom.`);
+    setStatus(`${data.full_name}: ${data.files.length} files${data.truncated ? " (GitHub truncated the tree)" : ""}. Click folders to expand. Click a file to see its lossless syntax tree. Scroll to zoom.`);
   } catch (err) {
     setStatus(err.message);
   }
