@@ -299,8 +299,7 @@ function renderLayerGraph(repo, graphData) {
 /** Cache the graph in Supabase. Returns a note for the status line when the save fails. */
 async function saveGraph(fullName, graphData) {
   if (!db) return "";
-  const { error } = await db.from("repos").update({ graph: graphData }).eq("full_name", fullName);
-  return error ? ` Graph not cached: ${error.message}.` : "";
+  return " Code model kept in this browser session.";
 }
 
 /** Show the layered view. `isCurrent` returns false when the user moves on, so stale work does not draw. */

@@ -22,6 +22,15 @@ aside ul { list-style: none; padding: 0; margin: 0; }
 .swatch { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .muted { color: var(--muted); }
 #info { font: 11px/1.8 var(--mono); overflow-wrap: anywhere; }
+#activity-panel[hidden] { display: none; }
+#activity-panel p { font: 10px/1.6 var(--mono); }
+#activity-commits li { padding: 8px; border-top: 1px solid var(--border); font-size: 11px; line-height: 1.5; }
+#activity-commits a, #info a { color: var(--accent); }
+#activity-commits small, #info small { display: block; color: var(--muted); font: 9px/1.5 var(--mono); }
+.activity-key { display: flex; align-items: center; gap: 7px; margin-top: 10px; color: var(--muted); font: 9px/1.5 var(--mono); }
+.activity-key span { width: 9px; height: 9px; border: 2px solid #d36b36; border-radius: 50%; }
+.file-history { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
+.file-history > div { margin: 5px 0; }
 #viz { flex: 1; min-width: 0; position: relative; background-image: radial-gradient(var(--border) .7px, transparent .7px); background-size: 22px 22px; }
 #viz svg { width: 100%; height: 100%; position: absolute; inset: 0; display: block; }
 .empty-state { position: absolute; inset: 0; display: grid; place-content: center; padding: 32px; text-align: center; pointer-events: none; }
@@ -59,6 +68,13 @@ aside ul { list-style: none; padding: 0; margin: 0; }
 .lst-trivia .lst-type, .lst-trivia code { color: #a89a85; }
 .lst-unowned .lst-type { color: #9a6a12; }
 @media (max-width: 760px) { .lst-body { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }
+.storage-status { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border); border-radius: 20px; padding: 7px 12px; margin: 0 0 18px; color: var(--muted); background: var(--paper); font: 10px var(--mono); }
+.storage-status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+.storage-status[data-state=ready]::before { background: #39704a; }
+.storage-status[data-state=error]::before { background: #a3261b; }
+.map-controls { position: absolute; right: 20px; bottom: 20px; display: flex; gap: 6px; }
+.map-controls button { background: var(--paper); color: var(--ink); border: 1px solid var(--border); padding: 8px 13px; box-shadow: 0 2px 6px #302b2310; }
+.map-controls button:hover { background: var(--surface); }
 
 #views { display: flex; gap: 6px; margin-top: 14px; }
 #views[hidden] { display: none; }

@@ -10,6 +10,7 @@
 <body>
   <header>
     <div class="eyebrow">A field guide to your codebase</div>
+    <span id="storage-status" class="storage-status" role="status" aria-live="polite">Connecting to Supabase…</span>
     <h1>Visualize-it</h1>
     <p>Paste a public GitHub repo. See its structure as an interactive map.</p>
     <form id="form">
@@ -28,6 +29,12 @@
       <ul id="recent"><li class="muted">Loading…</li></ul>
       <h2>Languages</h2>
       <ul id="legend"></ul>
+      <section id="activity-panel" hidden aria-labelledby="activity-heading">
+        <h2 id="activity-heading">Repository activity</h2>
+        <p id="activity-summary" class="muted">Activity is off.</p>
+        <ul id="activity-commits" aria-label="Recent commits"></ul>
+        <div class="activity-key"><span></span> Changed in the recent commit window</div>
+      </section>
       <h2>Selected</h2>
       <div id="info" class="muted">Click a node.</div>
     </aside>

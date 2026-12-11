@@ -4,6 +4,11 @@ const recentEl = document.getElementById("recent");
 const legendEl = document.getElementById("legend");
 const infoEl = document.getElementById("info");
 const vizEl = document.getElementById("viz");
+const activityPanel = document.getElementById("activity-panel");
+const activitySummary = document.getElementById("activity-summary");
+const activityCommits = document.getElementById("activity-commits");
+const ACTIVITY_ENABLED = window.FEATURE_FLAGS?.repositoryActivity === true;
+const ACTIVITY_COMMIT_LIMIT = 30;
 
 const MAX_RECENT = 15;
 const LANG = {
@@ -15,10 +20,18 @@ const LANG = {
 };
 const DIR_COLOR = "#725035";
 const OTHER_COLOR = "#6b7280";
+const ACTIVITY_COLOR = "#d36b36";
 
-const db = window.SUPABASE_URL && window.SUPABASE_ANON_KEY
-  ? window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY)
+const publicKey = window.SUPABASE_PUBLISHABLE_KEY || window.SUPABASE_ANON_KEY;
+const db = window.SUPABASE_URL && publicKey && window.supabase
+  ? window.supabase.createClient(window.SUPABASE_URL, publicKey)
   : null;
+
+function storageStatus(message, state = "pending") {
+  const badge = document.getElementById("storage-status");
+  badge.textContent = message;
+  badge.dataset.state = state;
+}
 
 function setStatus(msg) { statusEl.textContent = msg; }
 function extOf(name) { const i = name.lastIndexOf("."); return i > 0 ? name.slice(i + 1).toLowerCase() : ""; }
@@ -49,6 +62,45 @@ async function fetchTree(owner, repo, ref) {
   const files = tree.tree.filter((t) => t.type === "blob").map((t) => ({ path: t.path, size: t.size || 0 }));
   return { full_name: meta.full_name, url: meta.html_url, description: meta.description, stars: meta.stargazers_count,
     commit: commit.sha, files, truncated: tree.truncated, graph: null };
+}
+
+async function fetchActivity(owner, repo) {
+  if (db) {
+    const { data, error } = await db.functions.invoke("repo-activity", { body: { owner, repo, mode: "activity" } });
+    if (error) throw new Error(error.message || "Could not load repository activity");
+    return data;
+  }
+  const key = `activity:${owner.toLowerCase()}/${repo.toLowerCase()}`;
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(key) || "null");
+    if (cached && Date.now() - cached.savedAt < 10 * 60 * 1000) return cached.data;
+  } catch { /* Browser storage is only an optional cache. */ }
+
+  const commits = await gh(`/repos/${owner}/${repo}/commits?per_page=${ACTIVITY_COMMIT_LIMIT}`);
+  if (!commits.length) return { commits: [], files: [], truncated: false };
+  const head = commits[0].sha;
+  const base = commits[commits.length - 1].sha;
+  const comparison = await gh(`/repos/${owner}/${repo}/compare/${base}...${head}`);
+  const activity = {
+    commits: commits.map((item) => ({
+      sha: item.sha,
+      message: item.commit.message.split("\n")[0],
+      author: item.author?.login || item.commit.author?.name || "Unknown author",
+      date: item.commit.author?.date || item.commit.committer?.date,
+      url: item.html_url,
+    })),
+    files: (comparison.files || []).map((file) => ({
+      path: file.filename,
+      status: file.status,
+      additions: file.additions,
+      deletions: file.deletions,
+      changes: file.changes,
+      url: file.blob_url,
+    })),
+    truncated: comparison.files?.length === 300,
+  };
+  try { sessionStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), data: activity })); } catch { /* Cache is optional. */ }
+  return activity;
 }
 
 function buildHierarchy(fullName, files) {
@@ -85,13 +137,29 @@ function showInfo(d) {
   lines.push(kids ? `${d.data.fileCount} files, ${kids.length} direct children` : `${(d.data.size / 1024).toFixed(1)} KB`);
   infoEl.className = "";
   infoEl.replaceChildren(...lines.map((t) => { const p = document.createElement("div"); p.textContent = t; return p; }));
+  const changes = currentActivity?.files.find((f) => f.path === d.data.path);
+  if (ACTIVITY_ENABLED && !d.children && !d._children && d.data.path) {
+    const detail = document.createElement("div");
+    detail.textContent = changes
+      ? `Recent window: +${changes.additions} / −${changes.deletions} lines (${changes.status})`
+      : "No change to this file in the recent commit window.";
+    infoEl.append(detail);
+    if (currentRepo) loadFileHistory(currentRepo.owner, currentRepo.repo, d.data.path);
+  }
 }
 
-function renderTree(data) {
+let currentActivity = null;
+
+function renderTree(data, activity = null) {
   vizEl.replaceChildren();
+  currentActivity = activity;
   renderLegend(data.files);
   const root = d3.hierarchy(buildHierarchy(data.full_name, data.files));
-  root.eachAfter((d) => { d.data.fileCount = d.children ? d3.sum(d.children, (c) => c.data.fileCount) : 1; });
+  const changedPaths = new Set((activity?.files || []).map((f) => f.path));
+  root.eachAfter((d) => {
+    d.data.fileCount = d.children ? d3.sum(d.children, (c) => c.data.fileCount) : 1;
+    d.data.changeCount = d.children ? d3.sum(d.children, (c) => c.data.changeCount || 0) : (changedPaths.has(d.data.path) ? 1 : 0);
+  });
   root.descendants().forEach((d) => { if (d.depth >= 1 && d.children) { d._children = d.children; d.children = null; } });
 
   const width = vizEl.clientWidth;
@@ -99,6 +167,21 @@ function renderTree(data) {
   const svg = d3.select(vizEl).append("svg").attr("viewBox", [0, 0, width, height]);
   const g = svg.append("g");
   const zoom = d3.zoom().scaleExtent([0.1, 4]).on("zoom", (e) => g.attr("transform", e.transform));
+  const controls = document.createElement("div");
+  controls.className = "map-controls";
+  const control = (label, title, action) => {
+    const button = document.createElement("button");
+    button.type = "button"; button.textContent = label; button.setAttribute("aria-label", title);
+    button.onclick = action; controls.append(button);
+  };
+  control("+", "Zoom in", () => svg.call(zoom.scaleBy, 1.3));
+  control("−", "Zoom out", () => svg.call(zoom.scaleBy, 1 / 1.3));
+  control("Fit", "Fit repository map", () => {
+    const box = g.node().getBBox();
+    const scale = Math.max(.1, Math.min(1.4, (width - 60) / Math.max(1, box.width), (height - 60) / Math.max(1, box.height)));
+    svg.call(zoom.transform, d3.zoomIdentity.translate(width / 2 - scale * (box.x + box.width / 2), height / 2 - scale * (box.y + box.height / 2)).scale(scale));
+  });
+  vizEl.append(controls);
   svg.call(zoom).call(zoom.transform, d3.zoomIdentity.translate(80, height / 2));
   const gLink = g.append("g");
   const gNode = g.append("g");
@@ -134,7 +217,8 @@ function renderTree(data) {
     merged.transition(t).attr("transform", (d) => `translate(${d.y},${d.x})`);
     merged.select("circle").attr("r", radius)
       .attr("fill", (d) => (d._children ? DIR_COLOR : d.children ? "#fffcf5" : colorOf(d.data.name)))
-      .attr("stroke", (d) => (d.children || d._children ? DIR_COLOR : "#fffcf5"));
+      .attr("stroke", (d) => d.data.changeCount ? ACTIVITY_COLOR : (d.children || d._children ? DIR_COLOR : "#fffcf5"))
+      .attr("stroke-width", (d) => d.data.changeCount ? Math.min(5, 1.5 + Math.log2(d.data.changeCount + 1)) : 1.5);
     merged.select("text")
       .attr("x", (d) => (d.children ? -radius(d) - 4 : radius(d) + 4))
       .attr("text-anchor", (d) => (d.children ? "end" : "start"))
@@ -144,11 +228,73 @@ function renderTree(data) {
   update(root);
 }
 
+function renderActivity(activity) {
+  if (!ACTIVITY_ENABLED) return;
+  activityPanel.hidden = false;
+  const fileCount = activity.files.length;
+  activitySummary.textContent = `${activity.commits.length} latest commits · ${fileCount}${activity.truncated ? "+ files" : ""} changed`;
+  const rows = activity.commits.slice(0, 8).map((commit) => {
+    const li = document.createElement("li");
+    const a = document.createElement("a");
+    a.href = commit.url;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = commit.message || "(no commit message)";
+    const small = document.createElement("small");
+    small.textContent = `${commit.author} · ${commit.date ? new Date(commit.date).toLocaleDateString() : "date unknown"}`;
+    li.append(a, small);
+    return li;
+  });
+  activityCommits.replaceChildren(...(rows.length ? rows : [mutedItem("No commits found.")]));
+}
+
+async function loadFileHistory(owner, repo, path) {
+  const prior = infoEl.querySelector(".file-history");
+  if (prior) prior.remove();
+  const marker = document.createElement("div");
+  marker.className = "file-history muted";
+  marker.textContent = "Loading file history…";
+  infoEl.append(marker);
+  try {
+    let commits;
+    if (db) {
+      const { data, error } = await db.functions.invoke("repo-activity", { body: { owner, repo, mode: "file-history", path } });
+      if (error) throw new Error(error.message || "Could not load file history");
+      commits = data;
+    } else {
+      commits = await gh(`/repos/${owner}/${repo}/commits?path=${encodeURIComponent(path)}&per_page=5`);
+    }
+    if (!infoEl.contains(marker)) return;
+    const list = document.createElement("div");
+    list.className = "file-history";
+    const heading = document.createElement("div");
+    heading.textContent = "Recent file commits";
+    list.append(heading);
+    for (const commit of commits) {
+      const row = document.createElement("div");
+      const link = document.createElement("a");
+      link.href = commit.html_url;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = commit.commit.message.split("\n")[0] || "(no commit message)";
+      const meta = document.createElement("small");
+      meta.textContent = `${commit.author?.login || commit.commit.author?.name || "Unknown author"} · ${new Date(commit.commit.author?.date || commit.commit.committer?.date).toLocaleDateString()}`;
+      row.append(link, meta);
+      list.append(row);
+    }
+    if (!commits.length) list.append(document.createTextNode("No file history found."));
+    marker.replaceWith(list);
+  } catch (err) {
+    if (infoEl.contains(marker)) marker.textContent = `Could not load file history: ${err.message}`;
+  }
+}
+
 async function loadRecent() {
-  if (!db) { recentEl.replaceChildren(mutedItem("Supabase not configured")); return; }
+  if (!db) { storageStatus("Storage not configured", "error"); recentEl.replaceChildren(mutedItem("Supabase not configured")); return; }
   const { data, error } = await db.from("repos").select("full_name, file_count, created_at, commit_sha")
     .order("created_at", { ascending: false }).limit(MAX_RECENT);
-  if (error) { recentEl.replaceChildren(mutedItem("Could not load history")); return; }
+  if (error) { storageStatus("Storage unavailable", "error"); recentEl.replaceChildren(mutedItem("Could not load history")); return; }
+  storageStatus("Supabase connected", "ready");
   if (!data.length) { recentEl.replaceChildren(mutedItem("Nothing yet")); return; }
   recentEl.replaceChildren(...data.map((r) => {
     const li = document.createElement("li");
@@ -163,22 +309,23 @@ async function loadRecent() {
 
 /** Cached row, only if it is pinned to a commit that matches the request (any commit when no ref is given). */
 async function loadCached(fullName, ref) {
-  if (!db) return null;
-  const { data: rows, error } = await db.from("repos").select("full_name, file_count, created_at, commit_sha").ilike("full_name", fullName).limit(1);
-  if (error || !rows || !rows.length) return null;
-  const row = rows[0];
-  if (!row.commit_sha || (ref && !row.commit_sha.startsWith(ref))) return null;
-  return { ...row, commit: row.commit_sha, files: row.tree, graph: row.graph || null };
+  if (!db || !ref) return null;
+  const { data: rows } = await db.from("repos").select("*").eq("full_name", fullName).limit(1);
+  const row = rows?.[0];
+  if (!row || !row.commit_sha || (ref && row.commit_sha !== ref) || !Array.isArray(row.tree) || !row.tree.every(f => typeof f.path === "string" && Number.isFinite(f.size))) return null;
+  return { ...row, url: `https://github.com/${fullName}`, commit: row.commit_sha, graph: row.graph || null, files: row.tree };
 }
 
 async function saveRepo(data) {
   if (!db) return;
-  const { error } = await db.from("repos").upsert({
+  storageStatus("Saving repository…");
+  const { error } = await db.from("repos").insert({
     full_name: data.full_name, url: data.url, description: data.description, stars: data.stars,
     file_count: data.files.length, tree: data.files, commit_sha: data.commit, graph: null,
-  }, { onConflict: "full_name" });
-  if (error) setStatus(`Not saved: ${error.message}`);
-  loadRecent();
+  });
+  await loadRecent();
+  if (error && error.code !== "23505") storageStatus("Map loaded · save failed", "error");
+  else storageStatus("Repository saved", "ready");
 }
 
 async function analyze(input) {
@@ -191,7 +338,14 @@ async function analyze(input) {
       data = await fetchTree(owner, repo, ref);
       await saveRepo(data);
     }
-    currentRepo = data;
+    let activity = null;
+    if (ACTIVITY_ENABLED) {
+      activitySummary.textContent = "Loading recent changes…";
+      try { activity = await fetchActivity(owner, repo); renderActivity(activity); }
+      catch (err) { activityPanel.hidden = false; activitySummary.textContent = `Activity unavailable: ${err.message}`; activityCommits.replaceChildren(); }
+    }
+    currentActivity = activity;
+    currentRepo = { ...data, owner, repo };
     viewsEl.hidden = false;
     await showView(currentView);
   } catch (err) {
@@ -212,7 +366,7 @@ async function showView(view) {
   const token = ++renderToken;
   const data = currentRepo;
   if (view === "tree") {
-    renderTree(data);
+    renderTree(data, currentActivity);
     setStatus(`${data.full_name} @ ${data.commit.slice(0, 7)}: ${data.files.length} files${data.truncated ? " (GitHub truncated the tree)" : ""}. Click folders to expand. Click a file to see its lossless syntax tree. Scroll to zoom.`);
     return;
   }

@@ -32,7 +32,7 @@ The layered view supports JavaScript, TypeScript, Python and Java. Java imports 
 - Plain HTML, CSS and JavaScript. No build step.
 - [D3 v7](https://d3js.org) for the views.
 - [web-tree-sitter](https://github.com/tree-sitter/tree-sitter) with grammars from `tree-sitter-wasms` for parsing in the browser.
-- [Supabase](https://supabase.com) caches each analyzed repository (file tree, commit and code model). Run `supabase.sql` once in the SQL editor, and put the project URL and anon key in `config.js`.
+- [Supabase](https://supabase.com) stores repository file trees and commit references; parsed code models are kept in browser memory. Run `supabase.sql` once in the SQL editor, and put the project URL and publishable key in `config.js`.
 - Deployed on Vercel as a static site.
 
 ## Run locally
@@ -53,3 +53,7 @@ Then open http://localhost:5173.
 | `layers.js` | Layered architecture view and flow tracing |
 | `lst.js` | Lossless syntax tree view for one file |
 | `supabase.sql` | Table and policies for the cache |
+
+## Repository activity preview
+
+The repository activity feature is off by default (`FEATURE_FLAGS.repositoryActivity`). Its Edge Function source is in `supabase/functions/repo-activity/`. Deploy that function and create its cache tables before enabling it. Only public repository metadata is stored in the shared browser-accessible cache; anonymous updates and deletes are blocked.

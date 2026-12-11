@@ -1,0 +1,4 @@
+project_id = "visualize-it"
+
+[functions.repo-activity]
+verify_jwt = true
