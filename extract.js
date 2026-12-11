@@ -1,22 +1,28 @@
-/* Code model extractor. Parses files with tree-sitter (see lst.js) at one fixed commit and builds:
+/* Code model core. Each language registers itself (see langs/*.js) with:
+     symbols(root, src)  -> raw symbols   imports(root, src) -> raw imports
+     declares(root, src) -> packages or namespaces the file declares (optional)
+     resolve(imp, ctx)   -> where an import points
+   The model, analyzed at one fixed commit, has:
    - symbols: stable id, kind, name, file path, source range, parent id (file or class)
    - imports: every import statement, also the unresolved ones, with its status
    - relations: imports and extends edges, each "confirmed" or "inferred" with a reason
-   extractFileModel() works on one file, so file inspection does not wait for the whole repo. */
-const MODEL_SCHEMA = 1;
-const CODE_EXT = new Set(["js", "jsx", "mjs", "cjs", "ts", "tsx", "py"]);
-const SKIP_DIR = /(^|\/)(node_modules|dist|build|out|vendor|\.next|coverage|__pycache__|site-packages)\//;
+   inspectFile() works on one file, so file inspection does not wait for the whole repo. */
+const MODEL_SCHEMA = 2;
+const SKIP_DIR = /(^|\/)(node_modules|dist|build|out|target|bin|obj|vendor|\.next|coverage|__pycache__|site-packages)\//;
 const SKIP_FILE = /\.(min\.js|d\.ts)$/;
-const TEST_PATH = /(^|\/)(tests?|__tests__|spec)\/|\.(test|spec)\.\w+$/;
+const TEST_PATH = /(^|\/)(tests?|__tests__|spec|testdata)\/|\.(test|spec)\.\w+$|_test\.\w+$|Tests?\.(java|cs)$/;
 const MAX_GRAPH_FILES = 250;
 const MAX_GRAPH_BYTES = 150000;
 const FETCH_CONCURRENCY = 8;
-const JS_EXTS = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"];
-const JS_FN_VALUES = new Set(["arrow_function", "function", "function_expression", "generator_function"]);
-const JS_METHODS = new Set(["method_definition", "method_signature", "abstract_method_signature"]);
-const JS_FIELDS = new Set(["field_definition", "public_field_definition"]);
+const MAX_GO_MODULES = 10;
 
-const isCodeFile = (f) => CODE_EXT.has(extOf(f.path)) && !SKIP_DIR.test(f.path) && !SKIP_FILE.test(f.path);
+/* ---------- Language registry ---------- */
+
+const LANGS = new Map();
+function registerLang(spec) { spec.exts.forEach((e) => LANGS.set(e, spec)); }
+const langOf = (path) => LANGS.get(extOf(path)) || null;
+const isCodeFile = (f) => Boolean(langOf(f.path)) && !SKIP_DIR.test(f.path) && !SKIP_FILE.test(f.path);
+const supportedExts = () => [...LANGS.keys()].map((e) => `.${e}`).join(" ");
 
 /** Code files to analyze: source first, tests last, capped so the browser stays fast. */
 function pickCodeFiles(files) {
@@ -25,10 +31,18 @@ function pickCodeFiles(files) {
   return { picked: sorted.slice(0, MAX_GRAPH_FILES), total: code.length };
 }
 
+/* ---------- Shared helpers for language files ---------- */
+
 const textOf = (src, n) => src.slice(n.startIndex, n.endIndex);
 const stringValue = (src, n) => src.slice(n.startIndex + 1, n.endIndex - 1);
 const namedChildren = (n) => Array.from({ length: n.namedChildCount }, (_, i) => n.namedChild(i));
 const fileId = (path) => `file:${path}`;
+const dirOf = (path) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
+const baseOf = (path) => path.slice(path.lastIndexOf("/") + 1);
+const stemOf = (path) => baseOf(path).replace(/\.[^.]+$/, "");
+const resolved = (targets, confidence, reason) => ({ status: "resolved", targets, confidence, reason });
+const unresolved = (reason) => ({ status: "unresolved", targets: [], reason });
+const external = (pkg, reason) => ({ status: "external", targets: [], package: pkg, reason });
 
 /** Source range: character offsets plus 1-based line and column. */
 function rangeOf(n) {
@@ -39,116 +53,74 @@ function rangeOf(n) {
   };
 }
 
-/* ---------- JavaScript / TypeScript ---------- */
-
-function jsImports(root, src) {
-  const out = [];
-  (function visit(n) {
-    if (n.type === "import_statement" || n.type === "export_statement") {
-      const s = n.childForFieldName("source");
-      if (s) out.push({ spec: stringValue(src, s), node: n, names: [] });
-    } else if (n.type === "call_expression") {
-      const fn = n.childForFieldName("function");
-      const args = n.childForFieldName("arguments");
-      const first = args && args.namedChildCount ? args.namedChild(0) : null;
-      const isLoader = fn && (fn.type === "import" || textOf(src, fn) === "require");
-      if (isLoader && first && first.type === "string") out.push({ spec: stringValue(src, first), node: n, names: [] });
-    }
-    namedChildren(n).forEach(visit);
-  })(root);
-  return out;
-}
-
-function jsClass(n, src, fallbackName, rangeNode) {
-  const nameNode = n.childForFieldName("name");
-  const body = n.childForFieldName("body");
-  const heritage = namedChildren(n).find((c) => c.type === "class_heritage");
-  const ext = heritage ? (textOf(src, heritage).match(/extends\s+([\w.$]+)/) || [])[1] : undefined;
-  const children = body ? namedChildren(body).flatMap((m) => {
-    const name = m.childForFieldName("name") || m.childForFieldName("property");
-    const value = m.childForFieldName("value");
-    const isMethod = JS_METHODS.has(m.type) || (JS_FIELDS.has(m.type) && value && JS_FN_VALUES.has(value.type));
-    return isMethod && name ? [{ kind: "method", name: textOf(src, name), node: m }] : [];
-  }) : [];
-  return { kind: "class", name: nameNode ? textOf(src, nameNode) : fallbackName, node: rangeNode || n, bases: ext ? [ext] : [], children };
-}
-
-function jsSymbolsOf(n, src) {
-  const name = n.childForFieldName("name");
-  const simple = (kind) => (name ? [{ kind, name: textOf(src, name), node: n }] : []);
-  switch (n.type) {
-    case "class_declaration": case "abstract_class_declaration": case "class":
-      return [jsClass(n, src, "default")];
-    case "function_declaration": case "generator_function_declaration": return simple("function");
-    case "interface_declaration": return simple("interface");
-    case "enum_declaration": return simple("object");
-    case "lexical_declaration": case "variable_declaration":
-      return namedChildren(n).filter((d) => d.type === "variable_declarator").flatMap((d) => {
-        const id = d.childForFieldName("name");
-        const value = d.childForFieldName("value");
-        if (!id || !value || id.type !== "identifier") return [];
-        if (value.type === "class") return [jsClass(value, src, textOf(src, id), d)];
-        if (JS_FN_VALUES.has(value.type)) return [{ kind: "function", name: textOf(src, id), node: d }];
-        if (value.type === "object") return [{ kind: "object", name: textOf(src, id), node: d }];
-        return [];
-      });
-    case "export_statement": {
-      const inner = n.childForFieldName("declaration") || n.childForFieldName("value");
-      return inner ? jsSymbolsOf(inner, src) : [];
-    }
-    default: return [];
+function joinPath(dir, spec) {
+  const parts = dir ? dir.split("/") : [];
+  for (const p of spec.split("/")) {
+    if (p === "..") parts.pop();
+    else if (p && p !== ".") parts.push(p);
   }
+  return parts.join("/");
 }
 
-/* ---------- Python ---------- */
+/** Repo paths equal to `suffix` or ending with "/suffix". */
+function suffixMatches(ctx, suffix) {
+  return ctx.paths.filter((p) => p === suffix || p.endsWith(`/${suffix}`));
+}
 
-function pyImports(root, src) {
-  const out = [];
-  (function visit(n) {
-    if (n.type === "import_statement") {
-      namedChildren(n).forEach((c) => {
-        const mod = c.type === "aliased_import" ? c.childForFieldName("name") : c;
-        if (mod) out.push({ spec: textOf(src, mod), node: n, names: [] });
-      });
-    } else if (n.type === "import_from_statement") {
-      const mod = n.childForFieldName("module_name");
-      if (mod) {
-        const names = namedChildren(n).filter((c) => c.id !== mod.id && (c.type === "dotted_name" || c.type === "aliased_import"))
-          .map((c) => (c.type === "aliased_import" ? c.childForFieldName("name") : c)).filter(Boolean).map((c) => textOf(src, c));
-        out.push({ spec: textOf(src, mod), node: n, names });
+/** "extends Base<T>, implements A, B" -> ["Base", "A", "B"]. */
+function splitBases(text, ...keywords) {
+  let t = text;
+  keywords.forEach((k) => { t = t.replace(new RegExp(`\\b${k}\\b`, "g"), " "); });
+  let prev;
+  do { prev = t; t = t.replace(/<[^<>]*>/g, ""); } while (t !== prev);
+  return t.replace(/^[\s:(<]+|[\s);{]+$/g, "").split(",")
+    .map((s) => s.trim().split(/\s+/).pop()).filter(Boolean);
+}
+
+/**
+ * Generic symbol walk. cfg: containers {nodeType: kind}, functions Set, name?(n, src), bases?(n, src),
+ * needsBody? Set (container types that count only with a body), receiver?(n, src) for methods declared
+ * outside their type (Go, C++), scopes? {nodeType: (n, src) => typeName} for blocks such as Rust impl.
+ * It does not look inside function bodies.
+ */
+function walkSymbols(root, src, cfg) {
+  const top = [];
+  const nameOf = cfg.name || ((n) => { const id = n.childForFieldName("name"); return id ? textOf(src, id) : null; });
+  const visit = (n, parent, recv) => {
+    const kind = cfg.containers[n.type];
+    const bodyOk = !(cfg.needsBody && cfg.needsBody.has(n.type)) || n.childForFieldName("body");
+    if (kind && bodyOk) {
+      const name = nameOf(n, src);
+      if (name) {
+        const sym = { kind, name, node: n, bases: cfg.bases ? cfg.bases(n, src) : [], children: [] };
+        (parent ? parent.children : top).push(sym);
+        namedChildren(n).forEach((c) => visit(c, sym, null));
+        return;
       }
     }
-    namedChildren(n).forEach(visit);
-  })(root);
-  return out;
+    if (cfg.functions.has(n.type)) {
+      const name = nameOf(n, src);
+      if (!name) return;
+      const receiver = parent ? null : (cfg.receiver && cfg.receiver(n, src)) || recv;
+      (parent ? parent.children : top).push({ kind: parent || receiver ? "method" : "function", name, node: n, receiver });
+      return;
+    }
+    const scope = cfg.scopes && cfg.scopes[n.type];
+    namedChildren(n).forEach((c) => visit(c, parent, scope ? scope(n, src) : recv));
+  };
+  visit(root, null, null);
+  return attachReceivers(top);
 }
 
-function pyBases(src, sup) {
-  if (!sup) return [];
-  return namedChildren(sup).filter((c) => c.type !== "keyword_argument").map((c) => textOf(src, c));
-}
-
-function pySymbolsOf(n, src) {
-  const def = n.type === "decorated_definition" ? n.childForFieldName("definition") : n;
-  if (!def) return [];
-  const name = def.childForFieldName("name");
-  if (def.type === "function_definition" && name) return [{ kind: "function", name: textOf(src, name), node: n }];
-  if (def.type === "class_definition" && name) {
-    const body = def.childForFieldName("body");
-    const children = body ? namedChildren(body).flatMap((m) => {
-      const f = m.type === "decorated_definition" ? m.childForFieldName("definition") : m;
-      const fname = f && f.type === "function_definition" ? f.childForFieldName("name") : null;
-      return fname ? [{ kind: "method", name: textOf(src, fname), node: m }] : [];
-    }) : [];
-    return [{ kind: "class", name: textOf(src, name), node: n, bases: pyBases(src, def.childForFieldName("superclasses")), children }];
-  }
-  if (def.type === "expression_statement") {
-    const a = def.namedChild(0);
-    const left = a && a.type === "assignment" ? a.childForFieldName("left") : null;
-    const right = a && a.type === "assignment" ? a.childForFieldName("right") : null;
-    if (left && right && left.type === "identifier" && right.type === "dictionary") return [{ kind: "object", name: textOf(src, left), node: n }];
-  }
-  return [];
+/** Put methods declared outside their type (Go receivers, Rust impl, C++ Foo::bar) under that type. */
+function attachReceivers(top) {
+  const owners = new Map(top.filter((s) => s.children).map((s) => [s.name, s]));
+  return top.flatMap((s) => {
+    if (!s.receiver) return [s];
+    const owner = owners.get(s.receiver);
+    if (owner) { owner.children.push(s); return []; }
+    return [{ ...s, name: `${s.receiver}.${s.name}` }];
+  });
 }
 
 /* ---------- One file -> symbols and raw imports ---------- */
@@ -171,113 +143,64 @@ function assignSymbols(path, raws) {
   return out;
 }
 
-/** Symbols and imports of one parsed file. `resolve` comes from makeResolver(). */
-function extractFileModel(path, src, root, resolve) {
-  const lang = extOf(path) === "py" ? "py" : "js";
-  const raws = namedChildren(root).flatMap((n) => (lang === "py" ? pySymbolsOf(n, src) : jsSymbolsOf(n, src)));
-  const rawImports = lang === "py" ? pyImports(root, src) : jsImports(root, src);
-  const imports = rawImports.map((imp, i) => {
-    const r = resolve(path, imp.spec, lang);
-    const subTargets = lang === "py" ? imp.names.map((nm) => resolve(path, imp.spec.endsWith(".") ? imp.spec + nm : `${imp.spec}.${nm}`, lang))
-      .filter((s) => s.target && s.target !== r.target) : [];
-    return { id: `imp:${path}#${i + 1}`, fileId: fileId(path), path, spec: imp.spec, names: imp.names, range: rangeOf(imp.node), ...r,
-      ...(subTargets.length ? { subTargets } : {}) };
-  });
+/** Symbols and unresolved imports of one parsed file. */
+function extractFileModel(path, src, root) {
+  const lang = langOf(path);
+  const imports = lang.imports(root, src).map((imp, i) => ({
+    id: `imp:${path}#${i + 1}`, fileId: fileId(path), path, spec: imp.spec, names: imp.names || [],
+    kind: imp.kind || null, range: rangeOf(imp.node),
+  }));
   return {
-    file: { id: fileId(path), path, lang, lines: src.split("\n").length },
-    symbols: assignSymbols(path, raws),
+    file: { id: fileId(path), path, lang: lang.id, lines: src.split("\n").length, declares: lang.declares ? lang.declares(root, src) : [] },
+    symbols: assignSymbols(path, lang.symbols(root, src)),
     imports,
   };
 }
 
-/* ---------- Import resolution ---------- */
+/* ---------- Resolution context ---------- */
 
-function joinPath(dir, spec) {
-  const parts = dir ? dir.split("/") : [];
-  for (const p of spec.split("/")) {
-    if (p === "..") parts.pop();
-    else if (p && p !== ".") parts.push(p);
-  }
-  return parts.join("/");
+/** Everything a resolver may look up. `files` are model files (for declared packages and namespaces). */
+function makeContext(paths, files = [], goModules = []) {
+  const declaredBy = new Map();
+  const declaresOf = new Map();
+  files.forEach((f) => {
+    declaresOf.set(f.path, f.declares);
+    f.declares.forEach((ns) => declaredBy.set(ns, [...(declaredBy.get(ns) || []), f.path]));
+  });
+  return {
+    paths, known: new Set(paths), byStem: d3.group(paths, stemOf), byDir: d3.group(paths, dirOf),
+    declaredBy, declaresOf, goModules, cache: {},
+  };
 }
 
-/**
- * Resolver over every code path in the repo. Result fields:
- * status: "resolved" | "external" | "unresolved"; target (path); confidence: "confirmed" | "inferred"; reason; package.
- */
-function makeResolver(paths) {
-  const known = new Set(paths);
-  const pyModules = new Map();
-  for (const p of paths.filter((x) => x.endsWith(".py"))) {
-    const parts = p.slice(0, -3).replace(/\/__init__$/, "").split("/");
-    parts.forEach((_, i) => {
-      const key = parts.slice(i).join("/");
-      const prev = pyModules.get(key);
-      if (!prev || prev.depth > i) pyModules.set(key, { path: p, depth: i });
-    });
-  }
-  const tryJs = (base) => {
-    const stem = base.replace(/\.(m|c)?jsx?$/, "");
-    return [base, ...JS_EXTS.map((e) => stem + e), ...JS_EXTS.map((e) => `${base}/index${e}`)].find((c) => known.has(c));
-  };
-  const jsPackage = (spec) => (spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0]);
-  const hit = (target, confidence, reason) => ({ status: "resolved", target, confidence, reason });
-  const miss = (reason) => ({ status: "unresolved", reason });
-
-  function resolvePy(dir, spec) {
-    const dots = spec.match(/^\.*/)[0].length;
-    const rest = spec.slice(dots).replace(/\./g, "/");
-    if (dots) {
-      const base = joinPath(dir, `${"../".repeat(dots - 1)}${rest}`);
-      const found = [`${base}.py`, `${base}/__init__.py`].find((c) => known.has(c));
-      return found ? hit(found, "confirmed", "relative module path") : miss("relative module not found in repo");
-    }
-    const mod = pyModules.get(rest);
-    if (mod && mod.depth === 0) return hit(mod.path, "confirmed", "module path from repo root");
-    if (mod) return hit(mod.path, "inferred", "module matched by path suffix (source root guessed)");
-    return { status: "external", package: spec.split(".")[0], reason: "not in repo: standard library or third-party package" };
-  }
-
-  return function resolve(from, spec, lang) {
-    const dir = from.includes("/") ? from.slice(0, from.lastIndexOf("/")) : "";
-    if (lang === "py") return resolvePy(dir, spec);
-    if (spec.startsWith(".")) {
-      const found = tryJs(joinPath(dir, spec));
-      return found ? hit(found, "confirmed", "relative path") : miss("relative path not found in repo");
-    }
-    if (/^[@~]\//.test(spec)) {
-      const found = tryJs(`src/${spec.slice(2)}`) || tryJs(spec.slice(2));
-      return found ? hit(found, "inferred", `alias ${spec.slice(0, 2)} assumed to mean src/ or repo root`) : miss("path alias not found in repo");
-    }
-    if (spec.startsWith("/")) {
-      const found = tryJs(spec.slice(1));
-      return found ? hit(found, "inferred", "root-relative path") : miss("root-relative path not found in repo");
-    }
-    const local = tryJs(spec) || tryJs(`src/${spec}`);
-    if (local) return hit(local, "inferred", "bare import matched a repo path (baseUrl guessed)");
-    return { status: "external", package: jsPackage(spec), reason: "package import" };
-  };
+function resolveImport(imp, ctx) {
+  const r = langOf(imp.path).resolve(imp, ctx);
+  const targets = [...new Set(r.targets)].filter((t) => t !== imp.path);
+  return { ...r, targets };
 }
 
 /* ---------- Relations ---------- */
 
 function importRelations(imports) {
-  return imports.flatMap((imp) => [imp, ...(imp.subTargets || [])]
-    .filter((r) => r.status === "resolved" && r.target !== imp.path)
-    .map((r) => ({ type: "imports", from: imp.fileId, to: fileId(r.target), confidence: r.confidence, reason: r.reason, importId: imp.id })));
+  return imports.flatMap((imp) => (imp.status === "resolved" ? imp.targets : []).map((t) => ({
+    type: "imports", from: imp.fileId, to: fileId(t), confidence: imp.confidence, reason: imp.reason, importId: imp.id,
+  })));
 }
 
-/** extends edges. Same file: confirmed. A class with that name in an imported file: inferred. */
+/** extends edges. Same file: confirmed. A type with that name in an imported file: inferred. */
 function extendsRelations(symbols, relations) {
-  const classesByFile = d3.group(symbols.filter((s) => s.kind === "class"), (s) => s.fileId);
+  const typesByFile = d3.group(symbols.filter((s) => s.kind !== "function" && s.kind !== "method"), (s) => s.fileId);
   const importsOf = d3.group(relations.filter((r) => r.type === "imports"), (r) => r.from);
   return symbols.filter((s) => s.bases).flatMap((s) => s.bases.map((base) => {
-    const short = base.split(".").pop();
-    const local = (classesByFile.get(s.fileId) || []).find((c) => c.name === short && c.id !== s.id);
-    if (local) return { type: "extends", from: s.id, to: local.id, confidence: "confirmed", reason: "base class defined in same file" };
-    const imported = (importsOf.get(s.fileId) || []).flatMap((r) => classesByFile.get(r.to) || []).find((c) => c.name === short);
-    if (imported) return { type: "extends", from: s.id, to: imported.id, confidence: "inferred", reason: "base class name found in an imported file" };
-    return { type: "extends", from: s.id, to: null, target: base, confidence: "unresolved", reason: "base class not found in analyzed files" };
+    const short = base.split(/[.:\\]+/).pop();
+    const local = (typesByFile.get(s.fileId) || []).find((c) => c.name === short && c.id !== s.id);
+    if (local) return { type: "extends", from: s.id, to: local.id, confidence: "confirmed", reason: "base type defined in same file" };
+    const viaImport = (importsOf.get(s.fileId) || []).flatMap((r) => (typesByFile.get(r.to) || [])
+      .filter((c) => c.name === short).map((c) => ({ c, r })));
+    const sure = viaImport.find(({ c, r }) => r.confidence === "confirmed" && c.parentId === r.to);
+    if (sure) return { type: "extends", from: s.id, to: sure.c.id, confidence: "confirmed", reason: "top-level type in a file reached by a confirmed import" };
+    if (viaImport.length) return { type: "extends", from: s.id, to: viaImport[0].c.id, confidence: "inferred", reason: "base type name found in an imported file" };
+    return { type: "extends", from: s.id, to: null, target: base, confidence: "unresolved", reason: "base type not found in analyzed files" };
   }));
 }
 
@@ -293,32 +216,49 @@ async function mapLimit(items, limit, fn) {
 
 const rawUrl = (repo, path) => `https://raw.githubusercontent.com/${repo.full_name}/${repo.commit || "HEAD"}/${path}`;
 
-async function parseFile(parser, repo, path, resolve) {
+async function fetchText(repo, path) {
   const res = await fetch(rawUrl(repo, path));
   if (!res.ok) throw new Error(`fetch ${res.status}`);
-  const src = await res.text();
-  parser.setLanguage(await getLanguage(GRAMMARS[extOf(path)]));
+  return res.text();
+}
+
+async function parseFile(parser, repo, path) {
+  const src = await fetchText(repo, path);
+  parser.setLanguage(await getLanguage(langOf(path).grammar(extOf(path))));
   const tree = parser.parse(src);
-  try { return extractFileModel(path, src, tree.rootNode, resolve); }
+  try { return extractFileModel(path, src, tree.rootNode); }
   finally { tree.delete(); }
 }
 
-/** Whole-repo model at repo.commit. */
+/** Go module paths from go.mod files: [{dir, module}]. */
+async function loadGoModules(repo, failed) {
+  const mods = repo.files.filter((f) => baseOf(f.path) === "go.mod").slice(0, MAX_GO_MODULES);
+  const found = await Promise.all(mods.map(async (f) => {
+    try {
+      const m = (await fetchText(repo, f.path)).match(/^module\s+(\S+)/m);
+      return m ? { dir: dirOf(f.path), module: m[1] } : null;
+    } catch (err) { failed.push({ path: f.path, error: err.message }); return null; }
+  }));
+  return found.filter(Boolean);
+}
+
+/** Whole-repo model at repo.commit. Two passes: parse every file, then resolve imports. */
 async function buildCodeGraph(repo, onProgress) {
   const { picked, total } = pickCodeFiles(repo.files);
-  if (!picked.length) throw new Error("No JavaScript, TypeScript or Python files found in this repo.");
+  if (!picked.length) throw new Error(`No supported code files found. Supported: ${supportedExts()}`);
   const parser = await initParser();
-  const resolve = makeResolver(repo.files.filter(isCodeFile).map((f) => f.path));
   const failed = [];
   let done = 0;
   const parsed = await mapLimit(picked, FETCH_CONCURRENCY, async (f) => {
-    try { return await parseFile(parser, repo, f.path, resolve); }
+    try { return await parseFile(parser, repo, f.path); }
     catch (err) { failed.push({ path: f.path, error: err.message }); return null; }
     finally { done += 1; onProgress(done, picked.length); }
   });
   const models = parsed.filter(Boolean);
+  const goModules = models.some((m) => m.file.lang === "go") ? await loadGoModules(repo, failed) : [];
+  const ctx = makeContext(repo.files.filter(isCodeFile).map((f) => f.path), models.map((m) => m.file), goModules);
   const symbols = models.flatMap((m) => m.symbols);
-  const imports = models.flatMap((m) => m.imports);
+  const imports = models.flatMap((m) => m.imports.map((imp) => ({ ...imp, ...resolveImport(imp, ctx) })));
   const importRels = importRelations(imports);
   return {
     schema: MODEL_SCHEMA, repo: repo.full_name, commit: repo.commit, total, failed,
@@ -327,5 +267,13 @@ async function buildCodeGraph(repo, onProgress) {
   };
 }
 
+/** One file, without a repo pass. Packages declared in other files are not known yet. */
+function inspectFile(repo, path, src, root) {
+  if (!langOf(path)) return null;
+  const model = extractFileModel(path, src, root);
+  const ctx = makeContext(repo.files.filter(isCodeFile).map((f) => f.path), [model.file]);
+  return { ...model, imports: model.imports.map((imp) => ({ ...imp, ...resolveImport(imp, ctx) })) };
+}
+
 window.buildCodeGraph = buildCodeGraph;
-window.codeModel = { extractFileModel, makeResolver, isCodeFile, MODEL_SCHEMA };
+window.codeModel = { inspectFile, isCodeFile, langOf, MODEL_SCHEMA };

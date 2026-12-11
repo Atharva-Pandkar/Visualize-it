@@ -9,8 +9,9 @@ const GAP_Y = 96;
 const LABEL_H = 26;
 const CARDS_PER_ROW = 8;
 const WRAP_GAP = 18;
-const KIND_GLYPH = { class: "C", interface: "I", function: "ƒ", object: "{}" };
-const KIND_ORDER = { class: 0, interface: 1, object: 2, function: 3 };
+const KIND_GLYPH = { class: "C", struct: "S", module: "M", interface: "I", function: "ƒ", method: ".", object: "{}" };
+const KIND_ORDER = { class: 0, struct: 0, module: 0, interface: 1, object: 2, function: 3, method: 3 };
+const TYPE_KINDS = new Set(["class", "struct", "module"]);
 
 /** Per-file view of the code model: top-level symbols with their methods, deps with confidence. */
 function layerFilesFromModel(model) {
@@ -117,7 +118,7 @@ function cardRows(file) {
   const rows = sorted.slice(0, MAX_ROWS).map((s) => ({
     glyph: KIND_GLYPH[s.kind],
     kind: s.kind,
-    text: s.kind === "class" ? `${s.name}${s.methods.length ? ` · ${s.methods.length} methods` : ""}` : s.name,
+    text: TYPE_KINDS.has(s.kind) ? `${s.name}${s.methods.length ? ` · ${s.methods.length} methods` : ""}` : s.name,
   }));
   if (sorted.length > MAX_ROWS) rows.push({ glyph: "", kind: "more", text: `+${sorted.length - MAX_ROWS} more` });
   return rows;
@@ -151,12 +152,12 @@ function showFileInfo(repo, files, v, graph, upstream, downstream) {
   head.textContent = `${f.path} · ${f.lines} lines · layer ${graph.layerOf[v]}`;
   const at = (s) => `L${s.range.startLine}-${s.range.endLine}`;
   const superText = (r) => (r.to ? `${r.to.split("#").pop()} [${r.confidence}]` : `${r.target} [unresolved]`);
-  const classes = f.symbols.filter((s) => s.kind === "class").map((s) => [
+  const classes = f.symbols.filter((s) => TYPE_KINDS.has(s.kind)).map((s) => [
     `${s.name} ${at(s)}${s.supers.length ? ` extends ${s.supers.map(superText).join(", ")}` : ""}`,
     `  id ${s.id}`,
     ...s.methods.map((m) => `  .${m.name} ${at(m)}`),
   ].join("\n"));
-  const others = f.symbols.filter((s) => s.kind !== "class").map((s) => `${KIND_GLYPH[s.kind]} ${s.name} ${at(s)}`);
+  const others = f.symbols.filter((s) => !TYPE_KINDS.has(s.kind)).map((s) => `${KIND_GLYPH[s.kind]} ${s.name} ${at(s)}`);
   const open = document.createElement("button");
   open.type = "button";
   open.className = "mini";
@@ -165,7 +166,7 @@ function showFileInfo(repo, files, v, graph, upstream, downstream) {
   infoEl.className = "";
   infoEl.replaceChildren(head, open,
     infoBlock("Flow", [`${downstream.size} files downstream`, `${upstream.size} files upstream`]),
-    infoBlock("Classes", classes), infoBlock("Functions and objects", others),
+    infoBlock("Types", classes), infoBlock("Functions and objects", others),
     infoBlock("Imports", graph.adj[v].map((w) => `${files[w].path} [${f.depConfidence.get(files[w].path)}]`)),
     infoBlock("Unresolved imports", f.unresolved.map((i) => `${i.spec} (line ${i.range.startLine}): ${i.reason}`)),
     infoBlock("Imported by", graph.preds[v].map((w) => files[w].path)),

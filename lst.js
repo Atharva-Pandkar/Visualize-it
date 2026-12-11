@@ -104,10 +104,9 @@ function renderNode(n, depth, srcEl, source) {
 
 /** Symbols and imports of this one file, from the same model the layered view uses. No repo-wide pass needed. */
 function renderFileSymbols(symEl, srcEl, source, repo, path, root) {
-  if (!window.codeModel || !window.codeModel.isCodeFile({ path })) return;
-  const paths = repo.files.filter(window.codeModel.isCodeFile).map((f) => f.path);
-  const model = window.codeModel.extractFileModel(path, source, root, window.codeModel.makeResolver(paths));
-  const glyph = { class: "C", method: ".", function: "ƒ", object: "{}", interface: "I" };
+  const model = window.codeModel ? window.codeModel.inspectFile(repo, path, source, root) : null;
+  if (!model) return;
+  const glyph = { class: "C", struct: "S", module: "M", method: ".", function: "ƒ", object: "{}", interface: "I" };
   const chip = (label, title, range, cls) => {
     const c = el("span", `chip ${cls || ""}`, label);
     c.title = title;
@@ -117,7 +116,7 @@ function renderFileSymbols(symEl, srcEl, source, repo, path, root) {
   const symChips = model.symbols.map((s) => chip(`${glyph[s.kind] || ""} ${s.qualifiedName} L${s.range.startLine}`,
     `${s.id}\nparent: ${s.parentId}\nlines ${s.range.startLine}-${s.range.endLine}`, s.range));
   const impChips = model.imports.map((i) => chip(`→ ${i.spec}`,
-    `${i.status}${i.confidence ? ` (${i.confidence})` : ""}: ${i.target || i.package || ""}\n${i.reason}`, i.range,
+    `${i.status}${i.confidence ? ` (${i.confidence})` : ""}: ${i.targets.join(", ") || i.package || ""}\n${i.reason}`, i.range,
     i.status === "unresolved" ? "unresolved" : i.confidence === "inferred" ? "inferred" : ""));
   symEl.replaceChildren(...symChips, ...impChips);
 }

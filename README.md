@@ -23,6 +23,10 @@ The layered view is built from one data model, analyzed at a fixed commit:
 
 File inspection does not wait for the whole repository: one file's symbols and imports show as soon as you open it.
 
+## Languages
+
+The layered view supports JavaScript, TypeScript, Python and Java. Java imports resolve through each file's `package` declaration (confirmed) or through the folder path (inferred). Java classes in the same package can use each other without an import, so those links do not show.
+
 ## Stack
 
 - Plain HTML, CSS and JavaScript. No build step.
@@ -44,7 +48,8 @@ Then open http://localhost:5173.
 | File | Purpose |
 |---|---|
 | `app.js` | Load a repo at a commit, folder tree view, Supabase cache, view switch |
-| `extract.js` | Parse files and build the code model (symbols, imports, relations) |
+| `extract.js` | Language registry and code model core (symbols, imports, relations) |
+| `langs/*.js` | One file per language: symbols, imports and import resolution |
 | `layers.js` | Layered architecture view and flow tracing |
 | `lst.js` | Lossless syntax tree view for one file |
 | `supabase.sql` | Table and policies for the cache |
