@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visualize-it: see any codebase</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>Visualize-it</h1>
+    <p>Paste a public GitHub repo. See its structure as an interactive map.</p>
+    <form id="form">
+      <input id="url" placeholder="https://github.com/supabase/supabase-js" required />
+      <button type="submit">Visualize</button>
+    </form>
+    <div id="status"></div>
+  </header>
+  <main>
+    <aside>
+      <h2>Recently analyzed</h2>
+      <ul id="recent"><li class="muted">Loading…</li></ul>
+      <h2>Languages</h2>
+      <ul id="legend"></ul>
+      <h2>Selected</h2>
+      <div id="info" class="muted">Click a node.</div>
+    </aside>
+    <section id="viz"></section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
