@@ -3,65 +3,227 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Visualize-it: see any codebase</title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <meta name="theme-color" content="#f7f5ef" />
+  <meta name="description" content="Explore public GitHub repositories as interactive maps. Understand folders, architecture, code symbols and change history." />
+  <title>Visualize-it — understand any codebase</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header>
-    <div class="eyebrow">A field guide to your codebase</div>
-    <span id="storage-status" class="storage-status" role="status" aria-live="polite">Connecting to Supabase…</span>
-    <h1>Visualize-it</h1>
-    <p>Paste a public GitHub repo. See its structure as an interactive map.</p>
-    <form id="form">
-      <input id="url" aria-label="Public GitHub repository URL" placeholder="https://github.com/supabase/supabase-js" required />
-      <button type="submit">Visualize</button>
-    </form>
-    <div id="views" role="group" aria-label="View" hidden>
-      <button type="button" data-view="tree" aria-pressed="true">Folder tree</button>
-      <button type="button" data-view="layers" aria-pressed="false">Layers, classes and flow</button>
+  <nav class="site-nav" aria-label="Main navigation">
+    <a class="brand" href="#top" aria-label="Visualize-it home">
+      <span class="brand-mark" aria-hidden="true">v.</span>
+      <span>visualize<span class="brand-dash">-</span>it</span>
+    </a>
+    <div class="nav-links">
+      <a href="#capabilities">What you can explore</a>
+      <a href="#how-it-works">How it works</a>
     </div>
-    <div id="status" role="status" aria-live="polite"></div>
-  </header>
-  <main>
-    <aside>
-      <h2>Recently analyzed</h2>
-      <ul id="recent"><li class="muted">Loading…</li></ul>
-      <h2>Languages</h2>
-      <ul id="legend"></ul>
-      <section id="activity-panel" hidden aria-labelledby="activity-heading">
-        <h2 id="activity-heading">Repository activity</h2>
-        <p id="activity-summary" class="muted">Activity is off.</p>
-        <ul id="activity-commits" aria-label="Recent commits"></ul>
-        <div class="activity-key"><span></span> Changed in the recent commit window</div>
+    <button id="open-visualizer" class="nav-cta" type="button">Open visualizer <span aria-hidden="true">↗</span></button>
+  </nav>
+
+  <section id="landing-page" class="landing-page">
+    <main>
+      <section id="top" class="hero">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="eyebrow-dot"></span> A field guide to public code</div>
+          <h1>Get the shape of a codebase <em>before</em> you get lost in it.</h1>
+          <p class="hero-description">Paste a GitHub link. See how the project is organized, how its parts connect, and what each file contains.</p>
+          <form id="landing-form" class="repo-form">
+            <label class="sr-only" for="landing-url">Public GitHub repository URL</label>
+            <span class="input-github" aria-hidden="true">⌘</span>
+            <input id="landing-url" type="text" placeholder="github.com/owner/repository" autocomplete="url" required />
+            <button type="submit">Explore repo <span aria-hidden="true">→</span></button>
+          </form>
+          <div class="form-hint"><span class="check-mark">✓</span> Public repositories only <span class="hint-separator">·</span> No clone or sign-in needed</div>
+          <div class="sample-links">
+            <span>Or try a sample</span>
+            <button type="button" data-sample-repo="supabase/supabase-js">Supabase JS</button>
+            <button type="button" data-sample-repo="expressjs/express">Express</button>
+            <button type="button" data-sample-repo="fastify/fastify">Fastify</button>
+          </div>
+        </div>
+
+        <div class="hero-visual" aria-label="Illustration of a repository map with folders, files, and recent changes">
+          <div class="visual-window">
+            <div class="visual-toolbar">
+              <div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+              <span class="visual-url"><span class="live-dot"></span> acme / storefront</span>
+              <span class="visual-branch">main</span>
+            </div>
+            <div class="visual-content">
+              <div class="visual-map">
+                <div class="mini-kicker">REPOSITORY MAP</div>
+                <div class="map-root"><span class="map-root-icon">⌘</span> storefront</div>
+                <div class="map-branches">
+                  <div class="map-branch">
+                    <div class="map-folder"><span>▾</span> src <small>12 files</small></div>
+                    <div class="map-file"><i class="lang-dot js"></i> app.js</div>
+                    <div class="map-file changed"><i class="lang-dot ts"></i> checkout.ts <b>3</b></div>
+                    <div class="map-file"><i class="lang-dot ts"></i> catalog.ts</div>
+                  </div>
+                  <div class="map-branch">
+                    <div class="map-folder"><span>▾</span> components <small>8 files</small></div>
+                    <div class="map-file"><i class="lang-dot ts"></i> product-card.tsx</div>
+                    <div class="map-file"><i class="lang-dot css"></i> theme.css</div>
+                    <div class="map-more">+ 6 more files</div>
+                  </div>
+                  <div class="map-branch compact-branch">
+                    <div class="map-folder"><span>▸</span> tests <small>5 files</small></div>
+                  </div>
+                </div>
+              </div>
+              <aside class="visual-activity">
+                <div class="activity-head"><span>RECENT ACTIVITY</span><span class="activity-count">30 commits</span></div>
+                <div class="activity-row"><i class="activity-line"></i><div><b>Update checkout flow</b><small>maria-dev · 2 days ago</small></div></div>
+                <div class="activity-row"><i class="activity-line"></i><div><b>Add product filters</b><small>jonah-k · 5 days ago</small></div></div>
+                <div class="activity-row"><i class="activity-line"></i><div><b>Fix mobile nav</b><small>maria-dev · 1 week ago</small></div></div>
+                <div class="activity-foot"><span></span> Changed files highlighted on the map</div>
+              </aside>
+            </div>
+            <div class="visual-caption"><span>See the structure.</span> Follow the changes.</div>
+          </div>
+          <div class="float-note note-top"><span class="note-symbol">↗</span> Trace how files connect</div>
+          <div class="float-note note-bottom"><span class="note-symbol note-orange">◎</span> Open any file for details</div>
+        </div>
       </section>
-      <h2>Selected</h2>
-      <div id="info" class="muted">Click a node.</div>
-    </aside>
-    <section id="viz" aria-label="Interactive repository map">
-      <div class="empty-state"><h2>Every codebase has a story.</h2><p>Start with a public GitHub repository. Explore its folders and find your way around.</p></div>
-    </section>
-  </main>
+
+      <section id="capabilities" class="capabilities section-wrap">
+        <div class="section-intro">
+          <div class="eyebrow">Look closer, without the tab overload</div>
+          <h2>One repository.<br /><em>Four useful views.</em></h2>
+          <p>Move from the big picture to the details when you need them.</p>
+        </div>
+        <div class="capability-grid">
+          <article class="capability-card">
+            <div class="card-top"><span class="card-number">01</span><span class="card-icon tree-icon" aria-hidden="true">⑂</span></div>
+            <h3>Map the folders</h3>
+            <p>Browse the repository as an expandable map. File types and folder sizes help you find the important areas quickly.</p>
+            <div class="mini-preview tree-preview"><span>project</span><i>├─ src <b>18</b></i><i>├─ tests <b>6</b></i><i>└─ docs <b>4</b></i></div>
+          </article>
+          <article class="capability-card">
+            <div class="card-top"><span class="card-number">02</span><span class="card-icon layers-icon" aria-hidden="true">▤</span></div>
+            <h3>Trace the architecture</h3>
+            <p>See classes, functions, and imports arranged into layers. Select a component to follow what it uses and what depends on it.</p>
+            <div class="mini-preview layer-preview"><span class="layer-pill">Routes</span><span class="layer-connector">↓</span><span class="layer-pill">Services</span><span class="layer-connector">↓</span><span class="layer-pill">Data</span></div>
+          </article>
+          <article class="capability-card">
+            <div class="card-top"><span class="card-number">03</span><span class="card-icon code-icon" aria-hidden="true">{ }</span></div>
+            <h3>Inspect the code</h3>
+            <p>Open a file’s syntax tree beside its source. Select a symbol to jump to its exact location in the code.</p>
+            <div class="mini-preview code-preview"><span><b>function</b> getProduct(id) {</span><span>  <i>return</i> products[id]</span><span>}</span></div>
+          </article>
+          <article class="capability-card activity-card">
+            <div class="card-top"><span class="card-number">04</span><span class="preview-tag">Feature preview</span></div>
+            <h3>Follow recent changes</h3>
+            <p>Review recent commits and see changed files highlighted on the repository map. This view is being prepared behind a feature flag.</p>
+            <div class="mini-preview commit-preview"><span><i></i> Update checkout flow</span><span><i></i> Fix mobile nav</span><span class="commit-file">src/checkout.ts <b>+18 −4</b></span></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="how-it-works" class="how-section">
+        <div class="section-wrap how-inner">
+          <div class="section-intro">
+            <div class="eyebrow">From link to understanding</div>
+            <h2>Start with a link.<br /><em>Find your bearings.</em></h2>
+          </div>
+          <div class="steps">
+            <article class="step"><span>1</span><div><h3>Paste a public GitHub link</h3><p>Use a repository, branch, or commit link to choose what you want to explore.</p></div></article>
+            <article class="step"><span>2</span><div><h3>Choose the view that helps</h3><p>Start with the folder map, then switch to architecture layers or open a file.</p></div></article>
+            <article class="step"><span>3</span><div><h3>Follow the connections</h3><p>Click folders, symbols, and files to move from overview to source-level detail.</p></div></article>
+          </div>
+        </div>
+      </section>
+
+      <section class="closing-cta">
+        <div>
+          <div class="eyebrow">Your next codebase, made clearer</div>
+          <h2>Take a look inside.</h2>
+        </div>
+        <button type="button" data-open-workspace>Open the visualizer <span aria-hidden="true">→</span></button>
+      </section>
+    </main>
+    <footer class="site-footer"><a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">v.</span><span>visualize<span class="brand-dash">-</span>it</span></a><span>A field guide to public code.</span><a href="#top">Back to top ↑</a></footer>
+  </section>
+
+  <section id="workspace" hidden>
+    <header class="workspace-header">
+      <div class="workspace-nav">
+        <button id="back-to-home" class="back-link" type="button"><span aria-hidden="true">←</span> Overview</button>
+        <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">v.</span><span>visualize<span class="brand-dash">-</span>it</span></a>
+        <span id="storage-status" class="storage-status" role="status" aria-live="polite">Connecting to Supabase.</span>
+      </div>
+      <div class="workspace-intro">
+        <div><div class="eyebrow">Repository workspace</div><h1>Explore a codebase</h1><p>Paste a public GitHub URL, or try one of the samples.</p></div>
+        <form id="form" class="workspace-form">
+          <label class="sr-only" for="url">Public GitHub repository URL</label>
+          <input id="url" aria-label="Public GitHub repository URL" placeholder="github.com/owner/repository" required />
+          <button type="submit">Analyze <span aria-hidden="true">→</span></button>
+        </form>
+      </div>
+      <div class="workspace-controls">
+        <button id="open-search" type="button" disabled>Search files &amp; functions</button>
+        <div id="views" role="group" aria-label="Choose a repository view" hidden>
+          <button type="button" data-view="tree" aria-pressed="true">Folder map</button>
+          <button type="button" data-view="layers" aria-pressed="false">Layers &amp; flow</button>
+        </div>
+        <div id="status" role="status" aria-live="polite">Choose a sample below, or paste a repository link above.</div>
+      </div>
+    </header>
+    <main id="workspace-main">
+      <aside>
+        <h2>Recently analyzed</h2>
+        <ul id="recent"><li class="muted">Loading…</li></ul>
+        <h2>Languages</h2>
+        <ul id="legend"></ul>
+        <section id="activity-panel" hidden aria-labelledby="activity-heading">
+          <h2 id="activity-heading">Repository activity</h2>
+          <p id="activity-summary" class="muted">Activity is off.</p>
+          <ul id="activity-commits" aria-label="Recent commits"></ul>
+          <div class="activity-key"><span></span> Changed in the recent commit window</div>
+        </section>
+        <h2>Selected item</h2>
+        <div id="info" class="muted">Select a folder or file to see more.</div>
+      </aside>
+      <section id="viz" aria-label="Interactive repository map">
+        <div class="empty-state">
+          <div class="empty-state-icon" aria-hidden="true">⌘</div>
+          <h2>Start with a repository</h2>
+          <p>Enter a public GitHub URL above. The folder map will appear here, with architecture and file details one click away.</p>
+          <div class="empty-samples"><span>Try</span><button type="button" data-sample-repo="supabase/supabase-js">supabase/supabase-js</button><button type="button" data-sample-repo="expressjs/express">expressjs/express</button></div>
+        </div>
+      </section>
+    </main>
+  </section>
+
   <div id="lst" hidden>
     <div class="lst-head">
-      <div>
-        <h2>Lossless Syntax Tree</h2>
-        <div id="lst-title" class="lst-path"></div>
-      </div>
+      <div><h2>Lossless syntax tree</h2><div id="lst-title" class="lst-path"></div></div>
       <span id="lst-badge" class="badge"></span>
-      <a id="lst-gh" target="_blank" rel="noopener">GitHub ↗</a>
-      <button id="lst-close" type="button">Close ✕</button>
+      <a id="lst-gh" target="_blank" rel="noopener">View on GitHub ↗</a>
+      <button id="lst-close" type="button">Close</button>
     </div>
     <div id="lst-stats" class="muted"></div>
     <div id="lst-symbols" aria-label="Symbols and imports in this file"></div>
-    <div class="lst-body">
-      <pre id="lst-src"></pre>
-      <div id="lst-tree"></div>
-    </div>
+    <div class="lst-body"><pre id="lst-src"></pre><div id="lst-tree"></div></div>
   </div>
+
   <script src="https://cdn.jsdelivr.net/npm/web-tree-sitter@0.20.8/tree-sitter.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <dialog id="code-search" aria-labelledby="search-heading">
+    <div class="search-heading"><h2 id="search-heading">Find your way through the code</h2><button id="close-search" type="button" aria-label="Close search">Close</button></div>
+    <form id="code-search-form">
+      <label for="code-search-input">File path or function name</label>
+      <div class="search-input-row"><input id="code-search-input" type="search" placeholder="app.js, fetchTree, User.login…" autocomplete="off" /><button type="submit">Search</button></div>
+    </form>
+    <button id="index-functions" type="button">Include functions</button>
+    <p id="search-note" role="status" aria-live="polite">Files are ready. Include functions to analyze supported code files.</p>
+    <ul id="search-results" aria-label="Search results"></ul>
+  </dialog>
   <script src="config.js"></script>
   <script src="app.js"></script>
   <script src="lst.js"></script>
@@ -72,5 +234,6 @@
   <script src="langs/go.js"></script>
   <script src="langs/rust.js"></script>
   <script src="layers.js"></script>
+  <script src="search.js"></script>
 </body>
 </html>

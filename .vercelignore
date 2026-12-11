@@ -1,0 +1,6 @@
+.git
+.claude
+supabase
+*.sql
+*.stackdump
+node_modules

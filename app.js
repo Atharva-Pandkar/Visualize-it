@@ -7,8 +7,30 @@ const vizEl = document.getElementById("viz");
 const activityPanel = document.getElementById("activity-panel");
 const activitySummary = document.getElementById("activity-summary");
 const activityCommits = document.getElementById("activity-commits");
+const landingPage = document.getElementById("landing-page");
+const workspacePage = document.getElementById("workspace");
 const ACTIVITY_ENABLED = window.FEATURE_FLAGS?.repositoryActivity === true;
 const ACTIVITY_COMMIT_LIMIT = 30;
+
+function showWorkspace(updateHistory = true) {
+  landingPage.hidden = true;
+  workspacePage.hidden = false;
+  if (updateHistory && window.location.hash !== "#workspace") window.history.pushState({ screen: "workspace" }, "", "#workspace");
+  window.scrollTo({ top: 0, behavior: "auto" });
+}
+
+function showLanding(updateHistory = true) {
+  workspacePage.hidden = true;
+  landingPage.hidden = false;
+  if (updateHistory && window.location.hash !== "#home") window.history.pushState({ screen: "home" }, "", "#home");
+  window.scrollTo({ top: 0, behavior: "auto" });
+}
+
+function openSampleRepo(repo) {
+  document.getElementById("url").value = repo;
+  showWorkspace();
+  analyze(repo);
+}
 
 const MAX_RECENT = 15;
 const LANG = {
@@ -302,7 +324,7 @@ async function loadRecent() {
     small.textContent = ` ${r.file_count} files`;
     li.append(r.full_name, small);
     const target = r.commit_sha ? `${r.full_name}@${r.commit_sha}` : r.full_name;
-    li.onclick = () => { document.getElementById("url").value = target; analyze(target); };
+    li.onclick = () => { document.getElementById("url").value = target; showWorkspace(); analyze(target); };
     return li;
   }));
 }
@@ -330,6 +352,7 @@ async function saveRepo(data) {
 
 async function analyze(input) {
   try {
+    showWorkspace();
     const { owner, repo, ref } = parseRepo(input);
     const fullName = `${owner}/${repo}`;
     setStatus(`Loading ${fullName}${ref ? ` at ${ref}` : ""}…`);
@@ -346,6 +369,7 @@ async function analyze(input) {
     }
     currentActivity = activity;
     currentRepo = { ...data, owner, repo };
+    window.dispatchEvent(new CustomEvent("repository-loaded", { detail: currentRepo }));
     viewsEl.hidden = false;
     await showView(currentView);
   } catch (err) {
@@ -386,4 +410,20 @@ document.getElementById("form").addEventListener("submit", (e) => {
   e.preventDefault();
   analyze(document.getElementById("url").value);
 });
+document.getElementById("landing-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const value = document.getElementById("landing-url").value.trim();
+  document.getElementById("url").value = value;
+  showWorkspace();
+  analyze(value);
+});
+document.getElementById("open-visualizer").addEventListener("click", showWorkspace);
+document.getElementById("back-to-home").addEventListener("click", showLanding);
+document.querySelectorAll("[data-open-workspace]").forEach((button) => button.addEventListener("click", showWorkspace));
+document.querySelectorAll("[data-sample-repo]").forEach((button) => button.addEventListener("click", () => openSampleRepo(button.dataset.sampleRepo)));
+window.addEventListener("popstate", () => {
+  if (window.location.hash === "#workspace") showWorkspace(false);
+  else showLanding(false);
+});
+if (window.location.hash === "#workspace") showWorkspace(false);
 loadRecent();

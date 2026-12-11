@@ -129,7 +129,9 @@ function firstDiff(a, b) {
   return -1;
 }
 
-async function openLst(repo, path) {
+let sourceRequest = 0;
+async function openLst(repo, path, selection = null) {
+  const request = ++sourceRequest;
   const panel = document.getElementById("lst");
   const badge = document.getElementById("lst-badge");
   const statsEl = document.getElementById("lst-stats");
@@ -149,14 +151,17 @@ async function openLst(repo, path) {
 
   const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
   const grammar = GRAMMARS[ext];
-  if (!grammar) { badge.textContent = `No grammar for .${ext}. Try a .js, .ts, .py, .go or .rs file.`; return; }
   try {
     const res = await fetch(`https://raw.githubusercontent.com/${repo.full_name}/${ref}/${path}`);
     if (!res.ok) throw new Error(`Could not fetch file (${res.status})`);
     const source = await res.text();
+    if (request !== sourceRequest) return;
+    srcEl.textContent = source;
     if (source.length > MAX_BYTES) throw new Error(`File is ${Math.round(source.length / 1024)} KB. The limit is ${MAX_BYTES / 1000} KB.`);
+    if (!grammar) { badge.textContent = `Source preview · no syntax outline for .${ext}`; return; }
     const parser = await initParser();
     parser.setLanguage(await getLanguage(grammar));
+    if (request !== sourceRequest) return;
     const parsed = parser.parse(source);
     const { tree, stats } = buildLst(parsed.rootNode, source);
     renderFileSymbols(symEl, srcEl, source, repo, path, parsed.rootNode);
@@ -167,7 +172,9 @@ async function openLst(repo, path) {
     statsEl.textContent = `${grammar} · ${stats.nodes} nodes · ${stats.tokens} tokens · ${stats.trivia} trivia${stats.errors ? ` · ${stats.errors} syntax errors` : ""}`;
     srcEl.textContent = source;
     treeEl.replaceChildren(renderNode(tree, 0, srcEl, source));
+    if (selection) highlight(srcEl, source, selection.start, selection.end);
   } catch (err) {
+    if (request !== sourceRequest) return;
     badge.className = "badge bad";
     badge.textContent = err.message;
   }
