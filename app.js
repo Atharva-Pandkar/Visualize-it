@@ -13,7 +13,7 @@ const LANG = {
   html: "#e34c26", css: "#563d7c", scss: "#c6538c", md: "#9aa0a6", json: "#cbcb41",
   yml: "#cb171e", yaml: "#cb171e", sql: "#3ecf8e", sh: "#89e051", vue: "#41b883", svelte: "#ff3e00",
 };
-const DIR_COLOR = "#3ecf8e";
+const DIR_COLOR = "#725035";
 const OTHER_COLOR = "#6b7280";
 
 const db = window.SUPABASE_URL && window.SUPABASE_ANON_KEY
@@ -127,8 +127,8 @@ function render(data) {
     const merged = enter.merge(node);
     merged.transition(t).attr("transform", (d) => `translate(${d.y},${d.x})`);
     merged.select("circle").attr("r", radius)
-      .attr("fill", (d) => (d._children ? DIR_COLOR : d.children ? "#1d2129" : colorOf(d.data.name)))
-      .attr("stroke", (d) => (d.children || d._children ? DIR_COLOR : "#0f1115"));
+      .attr("fill", (d) => (d._children ? DIR_COLOR : d.children ? "#fffcf5" : colorOf(d.data.name)))
+      .attr("stroke", (d) => (d.children || d._children ? DIR_COLOR : "#fffcf5"));
     merged.select("text")
       .attr("x", (d) => (d.children ? -radius(d) - 4 : radius(d) + 4))
       .attr("text-anchor", (d) => (d.children ? "end" : "start"))

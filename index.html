@@ -4,17 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Visualize-it: see any codebase</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header>
+    <div class="eyebrow">A field guide to your codebase</div>
     <h1>Visualize-it</h1>
     <p>Paste a public GitHub repo. See its structure as an interactive map.</p>
     <form id="form">
-      <input id="url" placeholder="https://github.com/supabase/supabase-js" required />
+      <input id="url" aria-label="Public GitHub repository URL" placeholder="https://github.com/supabase/supabase-js" required />
       <button type="submit">Visualize</button>
     </form>
-    <div id="status"></div>
+    <div id="status" role="status" aria-live="polite"></div>
   </header>
   <main>
     <aside>
@@ -25,7 +27,9 @@
       <h2>Selected</h2>
       <div id="info" class="muted">Click a node.</div>
     </aside>
-    <section id="viz"></section>
+    <section id="viz" aria-label="Interactive repository map">
+      <div class="empty-state"><h2>Every codebase has a story.</h2><p>Start with a public GitHub repository. Explore its folders and find your way around.</p></div>
+    </section>
   </main>
   <div id="lst" hidden>
     <div class="lst-head">
