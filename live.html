@@ -12,11 +12,11 @@
 <body>
   <header class="bar">
     <a class="back" href="index.html">← Visualize-it</a>
-    <div class="brand"><span class="dot" id="status-dot"></span>Visualize-it <b>Live</b></div>
+    <div class="brand"><span class="dot" id="status-dot" data-live="status"></span>Visualize-it <b>Live</b></div>
     <label class="field">Project
-      <select id="project"><option value="">Waiting for an agent…</option></select>
+      <select id="project" data-live="project"><option value="">Waiting for an agent…</option></select>
     </label>
-    <div class="stats" id="stats" aria-live="polite"></div>
+    <div class="stats" id="stats" data-live="stats" aria-live="polite"></div>
     <div class="spacer"></div>
     <form class="relay" id="relay-form">
       <label for="relay-url">Relay</label>
@@ -24,12 +24,12 @@
       <button type="submit">Connect</button>
       <span class="relay-error" id="relay-error" role="alert"></span>
     </form>
-    <label class="toggle"><input type="checkbox" id="show-packages" checked> Packages</label>
-    <button type="button" id="fit">Follow</button>
+    <label class="toggle"><input type="checkbox" id="show-packages" data-live="packages" checked> Packages</label>
+    <button type="button" id="fit" data-live="follow">Follow</button>
   </header>
   <main class="stage">
-    <canvas id="canvas" aria-label="Live graph of files, components and connections"></canvas>
-    <div class="empty" id="empty">
+    <canvas id="canvas" data-live="canvas" aria-label="Live graph of files, components and connections"></canvas>
+    <div class="empty" id="empty" data-live="empty">
       <h2>Connected. Waiting for your agent.</h2>
       <p>Ask your coding agent to write code. Files, components and connections show up here as it writes them.</p>
     </div>
@@ -51,7 +51,7 @@
         <p class="note">This page connects again by itself every few seconds. Other agents can send files with the command-line sender. See the <a href="https://github.com/Atharva-Pandkar/viz-it-live" target="_blank" rel="noopener">Viz-it Live README</a>.</p>
       </div>
     </section>
-    <div class="tooltip" id="tooltip" hidden></div>
+    <div class="tooltip" id="tooltip" data-live="tooltip" hidden></div>
     <ul class="legend" aria-label="Legend">
       <li><i class="k-file"></i>File</li>
       <li><i class="k-component"></i>Component</li>
@@ -63,7 +63,7 @@
   </main>
   <aside class="feed">
     <h2>Activity</h2>
-    <ol id="activity"></ol>
+    <ol id="activity" data-live="activity"></ol>
   </aside>
   <script type="module" src="live/viewer.js"></script>
 </body>

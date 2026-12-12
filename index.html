@@ -162,9 +162,10 @@
       </div>
       <div class="workspace-controls">
         <button id="open-search" type="button" disabled>Search files &amp; functions</button>
-        <div id="views" role="group" aria-label="Choose a repository view" hidden>
+        <div id="views" role="group" aria-label="Choose a view">
           <button type="button" data-view="tree" aria-pressed="true">Folder map</button>
           <button type="button" data-view="layers" aria-pressed="false">Layers &amp; flow</button>
+          <button type="button" data-view="live" aria-pressed="false"><span class="live-tab-dot" aria-hidden="true"></span>Live</button>
         </div>
         <div id="status" role="status" aria-live="polite">Choose a sample below, or paste a repository link above.</div>
       </div>
@@ -191,6 +192,53 @@
           <p>Enter a public GitHub URL above. The folder map will appear here, with architecture and file details one click away.</p>
           <div class="empty-samples"><span>Try</span><button type="button" data-sample-repo="supabase/supabase-js">supabase/supabase-js</button><button type="button" data-sample-repo="expressjs/express">expressjs/express</button></div>
         </div>
+      </section>
+      <section id="live-view" hidden aria-label="Live view of your coding agent">
+        <div class="lv-main">
+          <div class="lv-toolbar">
+            <span class="lv-dot" data-live="status" aria-hidden="true"></span>
+            <label class="lv-field">Project <select data-live="project"><option value="">Waiting for an agent…</option></select></label>
+            <span class="lv-stats" data-live="stats" aria-live="polite"></span>
+            <span class="lv-spacer"></span>
+            <form class="lv-relay" id="lv-relay-form">
+              <label for="lv-relay-url">Relay</label>
+              <input id="lv-relay-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" aria-describedby="lv-relay-error">
+              <button type="submit">Connect</button>
+              <span class="lv-relay-error" id="lv-relay-error" role="alert"></span>
+            </form>
+            <label class="lv-toggle"><input type="checkbox" data-live="packages" checked> Packages</label>
+            <button type="button" class="lv-follow" data-live="follow">Follow</button>
+          </div>
+          <div class="lv-stage">
+            <canvas data-live="canvas" aria-label="Live graph of files, components and connections"></canvas>
+            <div class="lv-empty" data-live="empty">
+              <h2>Connected. Waiting for your agent.</h2>
+              <p>Ask your coding agent to write code. Files, components and connections show up here as it writes them.</p>
+            </div>
+            <div class="lv-setup">
+              <div class="lv-setup-card">
+                <h2>Connect your coding agent</h2>
+                <p>This tab reads a small relay that runs on your computer. The relay gets only file paths, component names and imports. Your code never leaves your machine.</p>
+                <ol>
+                  <li><p>In Claude Code, install the Viz-it Live plugin:</p>
+                    <div class="lv-cmd"><code>/plugin install viz-it-live --marketplace Atharva-Pandkar/viz-it-live</code><button type="button" data-copy="/plugin install viz-it-live --marketplace Atharva-Pandkar/viz-it-live">Copy</button></div></li>
+                  <li><p>Start the relay. Run this skill, or ask Claude to "start Viz-it Live":</p>
+                    <div class="lv-cmd"><code>/viz-it-live:viz-live</code><button type="button" data-copy="/viz-it-live:viz-live">Copy</button></div></li>
+                </ol>
+                <p class="lv-note">This tab connects again by itself every few seconds. More options are in the <a href="https://github.com/Atharva-Pandkar/viz-it-live" target="_blank" rel="noopener">Viz-it Live README</a>.</p>
+              </div>
+            </div>
+            <div class="lv-tooltip" data-live="tooltip" hidden></div>
+            <ul class="lv-legend" aria-label="Legend">
+              <li><i class="lv-k-file"></i>File</li><li><i class="lv-k-component"></i>Component</li><li><i class="lv-k-class"></i>Class</li>
+              <li><i class="lv-k-function"></i>Function</li><li><i class="lv-k-interface"></i>Interface / type</li><li><i class="lv-k-package"></i>Package</li>
+            </ul>
+          </div>
+        </div>
+        <aside class="lv-feed" aria-labelledby="lv-feed-title">
+          <h2 id="lv-feed-title">Agent activity</h2>
+          <ol data-live="activity"></ol>
+        </aside>
       </section>
     </main>
   </section>
@@ -232,5 +280,6 @@
   <script src="layers.js"></script>
   <script src="search.js"></script>
   <script src="demo.js"></script>
+  <script type="module" src="live/tab.js"></script>
 </body>
 </html>

@@ -371,7 +371,7 @@ async function analyze(input) {
     currentRepo = { ...data, owner, repo };
     window.dispatchEvent(new CustomEvent("repository-loaded", { detail: currentRepo }));
     viewsEl.hidden = false;
-    await showView(currentView);
+    await showView(currentView === "live" ? "tree" : currentView);
   } catch (err) {
     setStatus(err.message);
   }
@@ -383,9 +383,24 @@ let currentRepo = null;
 let currentView = "tree";
 let renderToken = 0;
 
+/** Shows or hides the Live tab panel. window.liveViewer comes from live/tab.js, a module that may load later. */
+function setLiveVisible(isLive) {
+  document.getElementById("viz").hidden = isLive;
+  document.getElementById("live-view").hidden = !isLive;
+  document.getElementById("workspace-main").classList.toggle("is-live", isLive);
+  const run = () => (isLive ? window.liveViewer.start() : window.liveViewer.stop());
+  if (window.liveViewer) run();
+  else if (isLive) window.addEventListener("live-viewer-ready", run, { once: true });
+}
+
 async function showView(view) {
   currentView = view;
   viewsEl.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
+  setLiveVisible(view === "live");
+  if (view === "live") {
+    setStatus("Live: files, components and connections appear here as your coding agent writes them. Code never leaves your machine.");
+    return;
+  }
   if (!currentRepo) return;
   const token = ++renderToken;
   const data = currentRepo;
