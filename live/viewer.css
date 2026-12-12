@@ -1,0 +1,53 @@
+/* Copied from github.com/Atharva-Pandkar/viz-it-live viewer/viewer.css. Change it there first, then copy it here. */
+:root {
+  --bg: #0d1117; --panel: #151b23; --line: #262f3b; --text: #e6edf3; --muted: #8b98a8;
+  --accent: #3ecf8e; --file: #3b82f6; --component: #3ecf8e; --class: #f59e0b;
+  --function: #a78bfa; --interface: #f472b6; --package: #64748b;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+body { display: grid; grid-template-columns: 1fr 320px; grid-template-rows: 52px 1fr; overflow: hidden; }
+.bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; padding: 0 18px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.brand { font-size: 15px; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+.brand b { color: var(--accent); }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.dot.on { background: var(--accent); box-shadow: 0 0 0 4px rgba(62, 207, 142, .18); animation: breathe 2s infinite; }
+@keyframes breathe { 50% { box-shadow: 0 0 0 7px rgba(62, 207, 142, .05); } }
+.field { color: var(--muted); font-size: 13px; display: flex; gap: 8px; align-items: center; }
+select, button { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font: inherit; font-size: 13px; }
+button { cursor: pointer; }
+button.active { border-color: var(--accent); color: var(--accent); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.stats { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stats b { color: var(--text); font-weight: 600; }
+.spacer { flex: 1; }
+.toggle { font-size: 13px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.stage { position: relative; overflow: hidden; }
+canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+canvas:active { cursor: grabbing; }
+.empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 40px; color: var(--muted); pointer-events: none; }
+.empty[hidden] { display: none; }
+.empty h2 { color: var(--text); font-weight: 600; margin: 0 0 8px; }
+.empty p { max-width: 440px; line-height: 1.5; margin: 0; }
+.tooltip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.5; max-width: 320px; }
+.tooltip .k { color: var(--muted); text-transform: uppercase; font-size: 10px; letter-spacing: .06em; }
+.legend { position: absolute; left: 14px; bottom: 14px; list-style: none; margin: 0; padding: 10px 12px; display: grid; gap: 4px; font-size: 12px; color: var(--muted); background: rgba(21, 27, 35, .85); border: 1px solid var(--line); border-radius: 8px; }
+.legend li { display: flex; gap: 8px; align-items: center; }
+.legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.legend .k-file { border-radius: 3px; background: var(--file); }
+.k-component { background: var(--component); } .k-class { background: var(--class); }
+.k-function { background: var(--function); } .k-interface { background: var(--interface); }
+.legend .k-package { border-radius: 3px; background: var(--package); }
+.feed { border-left: 1px solid var(--line); background: var(--panel); overflow-y: auto; }
+.feed h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 16px 16px 8px; }
+.feed ol { list-style: none; margin: 0; padding: 0 8px 16px; }
+.feed li { display: grid; grid-template-columns: 10px 1fr auto; gap: 4px 10px; padding: 8px; border-radius: 6px; font-size: 13px; animation: slide .35s ease-out; }
+.feed li:first-child { background: rgba(62, 207, 142, .06); }
+.feed li i { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; }
+.feed .what b { font-weight: 600; }
+.feed .where { grid-column: 2 / 4; color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.feed time { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+@keyframes slide { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .feed li, .dot.on { animation: none; } }
+@media (max-width: 800px) { body { grid-template-columns: 1fr; grid-template-rows: 52px 1fr 200px; } .feed { border-left: 0; border-top: 1px solid var(--line); } .stats { display: none; } }

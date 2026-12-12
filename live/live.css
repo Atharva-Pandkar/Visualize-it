@@ -1,0 +1,23 @@
+/* Visualize-it additions to the Viz-it Live viewer: site link, relay form and setup card. */
+.back { color: var(--muted); text-decoration: none; font-size: 13px; }
+.back:hover { color: var(--text); }
+.relay { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+.relay input { width: 190px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 12px; }
+.relay input[aria-invalid="true"] { border-color: #ef4444; }
+.relay-error { color: #f87171; font-size: 12px; }
+.setup { position: absolute; inset: 0; display: none; place-content: center; padding: 24px; background: var(--bg); overflow-y: auto; }
+body.relay-down .setup { display: grid; }
+body.relay-down .empty { display: none; }
+.setup-card { max-width: 620px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 28px 32px; line-height: 1.55; }
+.setup-card h2 { margin: 0 0 6px; font-size: 20px; }
+.setup-card > p { color: var(--muted); margin: 0 0 18px; }
+.setup-card ol { padding-left: 20px; margin: 0 0 16px; display: grid; gap: 14px; }
+.setup-card li p { margin: 0 0 6px; }
+.cmd { display: flex; align-items: center; gap: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.cmd code { flex: 1; font: 12.5px ui-monospace, "JetBrains Mono", Consolas, monospace; color: var(--accent); overflow-x: auto; white-space: nowrap; }
+.cmd button { padding: 3px 9px; font-size: 12px; }
+.setup-card .note { color: var(--muted); font-size: 13px; margin: 0; }
+.setup-card a { color: var(--accent); }
+.back, .stats { white-space: nowrap; }
+@media (max-width: 1180px) { .relay label, .relay-error:empty { display: none; } .relay input { width: 150px; } .stats { display: none; } }
+body.relay-down .legend { display: none; }

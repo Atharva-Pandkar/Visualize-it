@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Visualize-it Live: watch your coding agent build</title>
+  <meta name="description" content="Watch a coding agent create files, components and connections in real time. Only names leave your machine, never code.">
+  <link rel="stylesheet" href="live/viewer.css">
+  <link rel="stylesheet" href="live/live.css">
+  <script src="live/setup.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <a class="back" href="index.html">← Visualize-it</a>
+    <div class="brand"><span class="dot" id="status-dot"></span>Visualize-it <b>Live</b></div>
+    <label class="field">Project
+      <select id="project"><option value="">Waiting for an agent…</option></select>
+    </label>
+    <div class="stats" id="stats" aria-live="polite"></div>
+    <div class="spacer"></div>
+    <form class="relay" id="relay-form">
+      <label for="relay-url">Relay</label>
+      <input id="relay-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" aria-describedby="relay-error">
+      <button type="submit">Connect</button>
+      <span class="relay-error" id="relay-error" role="alert"></span>
+    </form>
+    <label class="toggle"><input type="checkbox" id="show-packages" checked> Packages</label>
+    <button type="button" id="fit">Follow</button>
+  </header>
+  <main class="stage">
+    <canvas id="canvas" aria-label="Live graph of files, components and connections"></canvas>
+    <div class="empty" id="empty">
+      <h2>Connected. Waiting for your agent.</h2>
+      <p>Ask your coding agent to write code. Files, components and connections show up here as it writes them.</p>
+    </div>
+    <section class="setup" aria-labelledby="setup-title">
+      <div class="setup-card">
+        <h2 id="setup-title">Connect your coding agent</h2>
+        <p>This page reads a small relay that runs on your computer. The relay gets only file paths, component names and imports. Your code never leaves your machine.</p>
+        <ol>
+          <li>
+            <p>In Claude Code, install the Viz-it Live plugin:</p>
+            <div class="cmd"><code>/plugin install viz-it-live --marketplace Atharva-Pandkar/viz-it-live</code><button type="button" data-copy="/plugin install viz-it-live --marketplace Atharva-Pandkar/viz-it-live">Copy</button></div>
+            <p class="note">Claude Code older than 2.1.275: run <code>/plugin marketplace add Atharva-Pandkar/viz-it-live</code>, then <code>/plugin install viz-it-live@viz-it-live</code>.</p>
+          </li>
+          <li>
+            <p>Start the relay. Run this skill, or ask Claude to "start Viz-it Live":</p>
+            <div class="cmd"><code>/viz-it-live:viz-live</code><button type="button" data-copy="/viz-it-live:viz-live">Copy</button></div>
+          </li>
+        </ol>
+        <p class="note">This page connects again by itself every few seconds. Other agents can send files with the command-line sender. See the <a href="https://github.com/Atharva-Pandkar/viz-it-live" target="_blank" rel="noopener">Viz-it Live README</a>.</p>
+      </div>
+    </section>
+    <div class="tooltip" id="tooltip" hidden></div>
+    <ul class="legend" aria-label="Legend">
+      <li><i class="k-file"></i>File</li>
+      <li><i class="k-component"></i>Component</li>
+      <li><i class="k-class"></i>Class</li>
+      <li><i class="k-function"></i>Function</li>
+      <li><i class="k-interface"></i>Interface / type</li>
+      <li><i class="k-package"></i>Package</li>
+    </ul>
+  </main>
+  <aside class="feed">
+    <h2>Activity</h2>
+    <ol id="activity"></ol>
+  </aside>
+  <script type="module" src="live/viewer.js"></script>
+</body>
+</html>
