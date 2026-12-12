@@ -206,11 +206,13 @@
               <button type="submit">Connect</button>
               <span class="lv-relay-error" id="lv-relay-error" role="alert"></span>
             </form>
+            <button type="button" class="lv-demo-btn" data-demo-toggle>Watch demo</button>
             <label class="lv-toggle"><input type="checkbox" data-live="packages" checked> Packages</label>
             <button type="button" class="lv-follow" data-live="follow">Follow</button>
           </div>
           <div class="lv-stage">
             <canvas data-live="canvas" aria-label="Live graph of files, components and connections"></canvas>
+            <div class="lv-demo-banner" role="status">Demo recording: Claude builds a small task app. Only names are shown, never code.</div>
             <div class="lv-empty" data-live="empty">
               <h2>Connected. Waiting for your agent.</h2>
               <p>Ask your coding agent to write code. Files, components and connections show up here as it writes them.</p>
@@ -225,6 +227,7 @@
                   <li><p>Start the relay. Run this skill, or ask Claude to "start Viz-it Live":</p>
                     <div class="lv-cmd"><code>/viz-it-live:viz-live</code><button type="button" data-copy="/viz-it-live:viz-live">Copy</button></div></li>
                 </ol>
+                <p class="lv-demo-cta"><button type="button" data-demo-toggle>Watch a 30-second demo</button> to see it before you install.</p>
                 <p class="lv-note">This tab connects again by itself every few seconds. More options are in the <a href="https://github.com/Atharva-Pandkar/viz-it-live" target="_blank" rel="noopener">Viz-it Live README</a>.</p>
               </div>
             </div>

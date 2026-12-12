@@ -1,0 +1,430 @@
+{
+ "project": "task-app",
+ "events": [
+  {
+   "at": 0,
+   "event": {
+    "project": "task-app",
+    "path": "src/types.ts",
+    "op": "upsert",
+    "agent": "claude",
+    "lang": "ts",
+    "components": [
+     {
+      "name": "Task",
+      "kind": "interface"
+     },
+     {
+      "name": "Filter",
+      "kind": "type"
+     }
+    ],
+    "imports": []
+   }
+  },
+  {
+   "at": 1600,
+   "event": {
+    "project": "task-app",
+    "path": "src/api/client.ts",
+    "op": "upsert",
+    "agent": "claude",
+    "lang": "ts",
+    "components": [
+     {
+      "name": "getJson",
+      "kind": "function"
+     },
+     {
+      "name": "postJson",
+      "kind": "function"
+     }
+    ],
+    "imports": []
+   }
+  },
+  {
+   "at": 3200,
+   "event": {
+    "project": "task-app",
+    "path": "src/api/tasks.ts",
+    "op": "upsert",
+    "agent": "claude",
+    "lang": "ts",
+    "components": [
+     {
+      "name": "listTasks",
+      "kind": "function"
+     },
+     {
+      "name": "saveTask",
+      "kind": "function"
+     }
+    ],
+    "imports": [
+     {
+      "target": "src/api/client.ts",
+      "external": false
+     },
+     {
+      "target": "src/types.ts",
+      "external": false
+     }
+    ]
+   }
+  },
+  {
+   "at": 4800,
+   "event": {
+    "project": "task-app",
+    "path": "src/hooks/useTasks.ts",
+    "op": "upsert",
+    "agent": "claude",
+    "lang": "ts",
+    "components": [
+     {
+      "name": "useTasks",
+      "kind": "function"
+     }
+    ],
+    "imports": [
+     {
+      "target": "react",
+      "external": true
+     },
+     {
+      "target": "src/api/tasks.ts",
+      "external": false
+     }
+    ]
+   }
+  },
+  {
+   "at": 6400,
+   "event": {
+    "project": "task-app",
+    "path": "src/components/TaskItem.tsx",
+    "op": "upsert",
+    "agent": "claude",
+    "lang": "ts",
+    "components": [
+     {
+      "name": "TaskItem",
+      "kind": "component"
+     }
+    ],
+    "imports": [
+     {
+      "target": "src/types.ts",
+      "external": false
+     }
+    ]
+   }
+  },
+  {
+   "at": 8000,
+   "event": {
+    "project": "task-app",
+    "path": "src/components/TaskList.tsx",
+    "op": "upsert",
+    "agent": "claude",
+    "lang": "ts",
+    "components": [
+     {
+      "name": "TaskList",
+      "kind": "component"
+     }
+    ],
+    "imports": [
+     {
+      "target": "src/components/TaskItem.tsx",
+      "external": false
+     },
+     {
+      "target": "src/hooks/useTasks.ts",
+      "external": false
+     }
+    ]
+   }
+  },
+  {
+   "at": 9600,
+   "event": {
+    "project": "task-app",
+    "path": "src/components/FilterBar.tsx",
+    "op": "upsert",
+    "agent": "claude",
+    "lang": "ts",
+    "components": [
+     {
+      "name": "FilterBar",
+      "kind": "component"
+     }
+    ],
+    "imports": [
+     {
+      "target": "src/types.ts",
+      "external": false
+     }
+    ]
+   }
+  },
+  {
+   "at": 11200,
+   "event": {
+    "project": "task-app",
+    "path": "src/components/Header.tsx",
+    "op": "upsert",
+    "agent": "claude",
+    "lang": "ts",
+    "components": [
+     {
+      "name": "Header",
+      "kind": "component"
+     },
+     {
+      "name": "Logo",
+      "kind": "component"
+     }
+    ],
+    "imports": [
+     {
+      "target": "framer-motion",
+      "external": true
+     }
+    ]
+   }
+  },
+  {
+   "at": 12800,
+   "event": {
+    "project": "task-app",
+    "path": "src/App.tsx",
+    "op": "upsert",
+    "agent": "claude",
+    "lang": "ts",
+    "components": [
+     {
+      "name": "App",
+      "kind": "component"
+     }
+    ],
+    "imports": [
+     {
+      "target": "src/components/Header.tsx",
+      "external": false
+     },
+     {
+      "target": "src/components/TaskList.tsx",
+      "external": false
+     },
+     {
+      "target": "src/components/FilterBar.tsx",
+      "external": false
+     }
+    ]
+   }
+  },
+  {
+   "at": 14400,
+   "event": {
+    "project": "task-app",
+    "path": "src/main.tsx",
+    "op": "upsert",
+    "agent": "claude",
+    "lang": "ts",
+    "components": [],
+    "imports": [
+     {
+      "target": "react-dom",
+      "external": true
+     },
+     {
+      "target": "src/App.tsx",
+      "external": false
+     }
+    ]
+   }
+  },
+  {
+   "at": 16000,
+   "event": {
+    "project": "task-app",
+    "path": "src/components/TaskList.tsx",
+    "op": "upsert",
+    "agent": "claude",
+    "lang": "ts",
+    "components": [
+     {
+      "name": "TaskList",
+      "kind": "component"
+     },
+     {
+      "name": "TaskCount",
+      "kind": "component"
+     }
+    ],
+    "imports": [
+     {
+      "target": "src/components/TaskItem.tsx",
+      "external": false
+     },
+     {
+      "target": "src/hooks/useTasks.ts",
+      "external": false
+     },
+     {
+      "target": "src/components/EmptyState",
+      "external": false
+     }
+    ]
+   }
+  },
+  {
+   "at": 17600,
+   "event": {
+    "project": "task-app",
+    "path": "src/components/EmptyState.tsx",
+    "op": "upsert",
+    "agent": "claude",
+    "lang": "ts",
+    "components": [
+     {
+      "name": "EmptyState",
+      "kind": "component"
+     }
+    ],
+    "imports": []
+   }
+  },
+  {
+   "at": 19200,
+   "event": {
+    "project": "task-app",
+    "path": "src/components/NewTaskForm.tsx",
+    "op": "upsert",
+    "agent": "claude",
+    "lang": "ts",
+    "components": [
+     {
+      "name": "NewTaskForm",
+      "kind": "component"
+     }
+    ],
+    "imports": [
+     {
+      "target": "src/api/tasks.ts",
+      "external": false
+     },
+     {
+      "target": "react",
+      "external": true
+     }
+    ]
+   }
+  },
+  {
+   "at": 20800,
+   "event": {
+    "project": "task-app",
+    "path": "src/App.tsx",
+    "op": "upsert",
+    "agent": "claude",
+    "lang": "ts",
+    "components": [
+     {
+      "name": "App",
+      "kind": "component"
+     }
+    ],
+    "imports": [
+     {
+      "target": "src/components/Header.tsx",
+      "external": false
+     },
+     {
+      "target": "src/components/TaskList.tsx",
+      "external": false
+     },
+     {
+      "target": "src/components/FilterBar.tsx",
+      "external": false
+     },
+     {
+      "target": "src/components/NewTaskForm.tsx",
+      "external": false
+     }
+    ]
+   }
+  },
+  {
+   "at": 22400,
+   "event": {
+    "project": "task-app",
+    "path": "src/store/taskStore.ts",
+    "op": "upsert",
+    "agent": "claude",
+    "lang": "ts",
+    "components": [
+     {
+      "name": "selectVisible",
+      "kind": "function"
+     }
+    ],
+    "imports": [
+     {
+      "target": "zustand",
+      "external": true
+     },
+     {
+      "target": "src/types.ts",
+      "external": false
+     }
+    ]
+   }
+  },
+  {
+   "at": 24000,
+   "event": {
+    "project": "task-app",
+    "path": "src/components/TaskList.tsx",
+    "op": "upsert",
+    "agent": "claude",
+    "lang": "ts",
+    "components": [
+     {
+      "name": "TaskList",
+      "kind": "component"
+     },
+     {
+      "name": "TaskCount",
+      "kind": "component"
+     }
+    ],
+    "imports": [
+     {
+      "target": "src/components/TaskItem.tsx",
+      "external": false
+     },
+     {
+      "target": "src/store/taskStore.ts",
+      "external": false
+     },
+     {
+      "target": "src/components/EmptyState.tsx",
+      "external": false
+     }
+    ]
+   }
+  },
+  {
+   "at": 25600,
+   "event": {
+    "project": "task-app",
+    "path": "src/hooks/useTasks.ts",
+    "op": "delete",
+    "agent": "claude"
+   }
+  }
+ ]
+}

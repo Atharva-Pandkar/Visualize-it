@@ -1,4 +1,4 @@
-/* Copied from github.com/Atharva-Pandkar/viz-it-live viewer/live-viewer.js. Change it there first, then copy it here. */
+/* Copied from github.com/Atharva-Pandkar/viz-it-live plugin/viewer/live-viewer.js. Change it there first, then copy it here. */
 /* Live viewer that mounts inside any element. It reads the relay stream and draws files,
    components and connections as they appear. The host page gives the markup: elements with
    data-live="canvas|project|stats|status|packages|follow|empty|tooltip|activity".
@@ -46,6 +46,7 @@ export function mountLiveViewer(root, { relay = "" } = {}) {
   let palette = readPalette(root);
   let pollTimer = null;
   let rafId = 0;
+  let demoTimers = [];
 
   /* ---------- Stream ---------- */
 
@@ -348,9 +349,12 @@ export function mountLiveViewer(root, { relay = "" } = {}) {
     rafId = requestAnimationFrame(frame);
   }
 
-  /** Stops network use and drawing while the viewer is hidden. */
+  /** Stops network use, demo playback and drawing while the viewer is hidden. */
   function stop() {
     state.running = false;
+    demoTimers.forEach(clearTimeout);
+    demoTimers = [];
+    root.classList.remove("demo-mode");
     clearInterval(pollTimer);
     cancelAnimationFrame(rafId);
     state.source?.close();
@@ -368,5 +372,24 @@ export function mountLiveViewer(root, { relay = "" } = {}) {
     if (wasRunning) start();
   }
 
-  return { start, stop, setRelay };
+  /** Plays a recorded session ({ project, events: [{ at, event }] }) with no relay.
+      onEnd runs after the last event. */
+  function playDemo(recording, { onEnd } = {}) {
+    stop();
+    connect("");
+    state.running = true;
+    palette = readPalette(root);
+    root.classList.remove("relay-down");
+    root.classList.add("demo-mode");
+    setFollow(true);
+    el("project").replaceChildren(new Option(`${recording.project} (demo)`, ""));
+    setOnline(true);
+    const events = Array.isArray(recording.events) ? recording.events : [];
+    demoTimers = events.map(({ at, event }) => setTimeout(() => applyChange({ ...event, ts: Date.now() }), Number(at) || 0));
+    const lastAt = Math.max(0, ...events.map((e) => Number(e.at) || 0));
+    if (onEnd) demoTimers.push(setTimeout(onEnd, lastAt + 1200));
+    rafId = requestAnimationFrame(frame);
+  }
+
+  return { start, stop, setRelay, playDemo };
 }

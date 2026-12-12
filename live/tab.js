@@ -43,5 +43,40 @@ root.querySelectorAll("[data-copy]").forEach((btn) => btn.addEventListener("clic
   setTimeout(() => { btn.textContent = "Copy"; }, 1500);
 }));
 
-window.liveViewer = { start: viewer.start, stop: viewer.stop };
+/* ---------- Demo: plays a recorded session with no relay ---------- */
+let active = false;
+let recording = null;
+const demoButtons = [...root.querySelectorAll("[data-demo-toggle]")];
+const toolbarDemo = root.querySelector(".lv-demo-btn");
+
+const setToolbarLabel = (text) => { toolbarDemo.textContent = text; };
+const inDemo = () => root.classList.contains("demo-mode");
+
+async function playDemo() {
+  try {
+    recording = recording || await (await fetch("live/demo-recording.json")).json();
+  } catch {
+    setToolbarLabel("Demo unavailable");
+    return;
+  }
+  viewer.playDemo(recording, { onEnd: () => setToolbarLabel("Replay demo") });
+  setToolbarLabel("Exit demo");
+}
+
+function exitDemo() {
+  viewer.stop();
+  setToolbarLabel("Watch demo");
+  if (active) viewer.start();
+}
+
+demoButtons.forEach((btn) => btn.addEventListener("click", () => {
+  const isToolbarExit = btn === toolbarDemo && inDemo() && toolbarDemo.textContent === "Exit demo";
+  if (isToolbarExit) exitDemo();
+  else playDemo();
+}));
+
+window.liveViewer = {
+  start() { active = true; if (!inDemo()) viewer.start(); },
+  stop() { active = false; viewer.stop(); setToolbarLabel("Watch demo"); },
+};
 window.dispatchEvent(new Event("live-viewer-ready"));

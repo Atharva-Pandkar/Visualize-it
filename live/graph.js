@@ -1,4 +1,4 @@
-/* Copied from github.com/Atharva-Pandkar/viz-it-live viewer/graph.js. Change it there first, then copy it here. */
+/* Copied from github.com/Atharva-Pandkar/viz-it-live plugin/viewer/graph.js. Change it there first, then copy it here. */
 /* Graph model for the live view. It turns file outlines into nodes and links,
    finds what changed, and runs a small force layout. Node positions change every frame
    (physics), but the file outlines are replaced, never edited. */
